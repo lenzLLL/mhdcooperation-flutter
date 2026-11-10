@@ -77,7 +77,7 @@ class AboutView extends GetView<AboutController> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Version 1.0.1',
+          'Version 1.0.2',
           style: TextStyle(fontSize: 16, color: Colors.grey[600]),
         ),
       ],
@@ -234,7 +234,7 @@ class AboutView extends GetView<AboutController> {
         children: [
           _buildInfoRow('Développeur', 'Legaftech Sarl'),
           const Divider(height: 20),
-          _buildInfoRow('Version', '1.0.1'),
+          _buildInfoRow('Version', '1.0.2'),
           const Divider(height: 20),
           _buildInfoRow('Dernière mise à jour', 'Mai 2026'),
           const Divider(height: 20),

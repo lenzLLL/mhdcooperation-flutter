@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:mhdcooperation/core/values/app_colors.dart';
 import 'package:mhdcooperation/core/values/app_strings.dart';
 import 'package:mhdcooperation/routes/app_routes.dart';
+import 'package:mhdcooperation/data/services/api_client.dart';
 import 'package:mhdcooperation/data/services/auth_service.dart';
 import 'package:mhdcooperation/data/constants/villes_cameroun.dart';
 import 'package:phone_form_field/phone_form_field.dart';
@@ -21,6 +22,7 @@ class _SignupBoardState extends State<SignupBoard>
   final TextEditingController nameController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
+  final TextEditingController referralController = TextEditingController();
   String? selectedCity;
   bool isPasswordObscured = true;
   late AnimationController _animationController;
@@ -40,6 +42,7 @@ class _SignupBoardState extends State<SignupBoard>
     nameController.dispose();
     emailController.dispose();
     passwordController.dispose();
+    referralController.dispose();
     super.dispose();
   }
 
@@ -471,15 +474,65 @@ class _SignupBoardState extends State<SignupBoard>
                                 ),
                               ),
                             ),
-                            items: (villesCameroun.toSet().toList()..sort()).map(
-                              (city) => DropdownMenuItem(value: city, child: Text(city)),
-                            ).toList(),
+                            items: (villesCameroun.toSet().toList()..sort())
+                                .map(
+                                  (city) => DropdownMenuItem(
+                                    value: city,
+                                    child: Text(city),
+                                  ),
+                                )
+                                .toList(),
                             onChanged: (value) {
                               setState(() {
                                 selectedCity = value;
                               });
                             },
                             hint: Text(AppStrings.signupCityHint),
+                          ),
+                          SizedBox(height: 10),
+                          // Code de parrainage (facultatif) : le code personnel
+                          // d'un proche, visible dans son profil.
+                          TextFormField(
+                            controller: referralController,
+                            cursorColor: AppColors.primary,
+                            textCapitalization: TextCapitalization.characters,
+                            textInputAction: TextInputAction.done,
+                            style: TextStyle(fontWeight: FontWeight.normal),
+                            decoration: InputDecoration(
+                              hintText: 'Code de parrainage (facultatif)',
+                              hintStyle: TextStyle(color: Colors.grey[400]),
+                              prefixIcon: Icon(
+                                Icons.card_giftcard,
+                                color: Colors.grey[400],
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderSide: const BorderSide(
+                                  color: AppColors.primary,
+                                  width: 1.5,
+                                ),
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(12),
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderSide: BorderSide(
+                                  color: Colors.grey[300]!,
+                                  width: 1.5,
+                                ),
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(12),
+                                ),
+                              ),
+                              border: OutlineInputBorder(
+                                borderSide: const BorderSide(
+                                  color: AppColors.primary,
+                                  width: 1.5,
+                                ),
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(20),
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -499,13 +552,24 @@ class _SignupBoardState extends State<SignupBoard>
                                   nameController.text.trim().isNotEmpty
                               ? () async {
                                   final authService = Get.find<AuthService>();
+                                  final referralCode = referralController.text
+                                      .trim()
+                                      .toUpperCase();
                                   try {
+                                    // Vérifié AVANT de créer le compte : une faute
+                                    // de frappe se corrige tout de suite.
+                                    if (referralCode.isNotEmpty) {
+                                      await ApiClient().get(
+                                        '/api/promos/parrainage?code=${Uri.encodeQueryComponent(referralCode)}',
+                                      );
+                                    }
                                     await authService.signUp(
                                       email: emailController.text.trim(),
                                       password: passwordController.text.trim(),
                                       name: nameController.text.trim(),
                                       phoneNumber: phoneNumber?.international,
                                       city: selectedCity,
+                                      referralCode: referralCode,
                                     );
                                     Get.offAllNamed(AppRoutes.home);
                                   } catch (error) {

@@ -15,6 +15,10 @@ class AdminPromosController extends GetxController {
   final welcomePercent = 10.obs;
   final personalCount = 0.obs;
   final personalUsed = 0.obs;
+  final personalSignups = 0.obs;
+
+  // Classement des codes les plus utilisés (inscriptions + paiements).
+  final top = <TopPromo>[].obs;
   final personalRevenue = 0.0.obs;
   final personalDiscounts = 0.0.obs;
 
@@ -35,8 +39,13 @@ class AdminPromosController extends GetxController {
       final personal = res['personal'] as Map<String, dynamic>? ?? const {};
       personalCount.value = (personal['count'] as num?)?.toInt() ?? 0;
       personalUsed.value = (personal['used'] as num?)?.toInt() ?? 0;
+      personalSignups.value = (personal['signups'] as num?)?.toInt() ?? 0;
+      top.value = (res['top'] as List<dynamic>? ?? const [])
+          .map((e) => TopPromo.fromJson(e as Map<String, dynamic>))
+          .toList();
       personalRevenue.value = (personal['revenue'] as num?)?.toDouble() ?? 0;
-      personalDiscounts.value = (personal['discountTotal'] as num?)?.toDouble() ?? 0;
+      personalDiscounts.value =
+          (personal['discountTotal'] as num?)?.toDouble() ?? 0;
       final welcome = res['welcome'] as Map<String, dynamic>? ?? const {};
       welcomeEnabled.value = welcome['enabled'] != false;
       welcomePercent.value = (welcome['percent'] as num?)?.toInt() ?? 10;
@@ -55,7 +64,10 @@ class AdminPromosController extends GetxController {
       if (editingCode == null) {
         await _api.post('/api/admin/promos', body);
       } else {
-        await _api.patch('/api/admin/promos/${Uri.encodeComponent(editingCode)}', body);
+        await _api.patch(
+          '/api/admin/promos/${Uri.encodeComponent(editingCode)}',
+          body,
+        );
       }
       await load();
       return null;
@@ -67,9 +79,15 @@ class AdminPromosController extends GetxController {
   }
 
   /// Réglage du code de bienvenue. Renvoie un message d'erreur, ou null.
-  Future<String?> saveWelcome({required int percent, required bool enabled}) async {
+  Future<String?> saveWelcome({
+    required int percent,
+    required bool enabled,
+  }) async {
     try {
-      await _api.patch('/api/admin/promos-bienvenue', {'percent': percent, 'enabled': enabled});
+      await _api.patch('/api/admin/promos-bienvenue', {
+        'percent': percent,
+        'enabled': enabled,
+      });
       await load();
       return null;
     } on ApiException catch (e) {

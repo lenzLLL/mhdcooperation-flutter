@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:mhdcooperation/core/values/app_colors.dart';
+import 'package:mhdcooperation/data/constants/legal_identity.dart';
 import 'package:mhdcooperation/modules/profile/controllers/profile_controller.dart';
 
 class ProfileView extends GetView<ProfileController> {
@@ -43,7 +44,10 @@ class ProfileView extends GetView<ProfileController> {
                   child: Column(
                     children: [
                       if (controller.personalPromo.value != null) ...[
-                        _buildPersonalPromo(context, controller.personalPromo.value!),
+                        _buildPersonalPromo(
+                          context,
+                          controller.personalPromo.value!,
+                        ),
                         const SizedBox(height: 20),
                       ],
                       _buildMenuSection(),
@@ -62,8 +66,7 @@ class ProfileView extends GetView<ProfileController> {
   }
 
   Widget _buildGradientHeader(dynamic user) {
-    final topPadding =
-        MediaQuery.of(Get.context!).padding.top + kToolbarHeight;
+    final topPadding = MediaQuery.of(Get.context!).padding.top + kToolbarHeight;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(24, topPadding + 20, 24, 36),
@@ -96,7 +99,8 @@ class ProfileView extends GetView<ProfileController> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(52),
-              child: user?.pictureUrl != null &&
+              child:
+                  user?.pictureUrl != null &&
                       (user!.pictureUrl as String).isNotEmpty
                   ? _buildProfileImage(user.pictureUrl!)
                   : Container(
@@ -121,10 +125,7 @@ class ProfileView extends GetView<ProfileController> {
           const SizedBox(height: 4),
           Text(
             user?.email ?? '',
-            style: TextStyle(
-              color: Colors.white.withAlpha(204),
-              fontSize: 14,
-            ),
+            style: TextStyle(color: Colors.white.withAlpha(204), fontSize: 14),
           ),
           if (user?.role != null) ...[
             const SizedBox(height: 10),
@@ -210,46 +211,89 @@ class ProfileView extends GetView<ProfileController> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.primary.withAlpha(40)),
       ),
-      child: Row(
+      child: Column(
         children: [
-          const Icon(Icons.local_offer_rounded, color: AppColors.secondary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Mon code promo', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                const SizedBox(height: 2),
-                Text(
-                  code,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'monospace',
-                    decoration: used ? TextDecoration.lineThrough : null,
-                  ),
+          Row(
+            children: [
+              const Icon(Icons.local_offer_rounded, color: AppColors.secondary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Mon code promo',
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      code,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'monospace',
+                        decoration: used ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      used
+                          ? 'Code déjà utilisé pour un paiement'
+                          : '-${promo['percent']} % sur un dossier, à saisir au moment de payer',
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  used
-                      ? 'Code déjà utilisé'
-                      : '-${promo['percent']} % sur un dossier, à saisir au moment de payer',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                ),
-              ],
-            ),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: code));
+                  Get.snackbar(
+                    'Copié',
+                    'Code $code copié',
+                    snackPosition: SnackPosition.BOTTOM,
+                  );
+                },
+                child: const Text('Copier'),
+              ),
+            ],
           ),
-          if (!used)
-            TextButton(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: code));
-                Get.snackbar('Copié', 'Code $code copié', snackPosition: SnackPosition.BOTTOM);
-              },
-              child: const Text('Copier'),
-            ),
+          const Divider(height: 20),
+          // Parrainage : le même code, saisi par un proche à l'inscription.
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Partagez votre code : vos proches le saisissent à l\'inscription. ${_signupsLabel(promo['signups'])}',
+                  style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                ),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(
+                      text: '${LegalIdentity.website}/inscription?code=$code',
+                    ),
+                  );
+                  Get.snackbar(
+                    'Copié',
+                    'Lien d\'invitation copié',
+                    snackPosition: SnackPosition.BOTTOM,
+                  );
+                },
+                child: const Text('Copier le lien'),
+              ),
+            ],
+          ),
         ],
       ),
     );
+  }
+
+  String _signupsLabel(dynamic raw) {
+    final n = (raw as num?)?.toInt() ?? 0;
+    if (n == 0) return 'Personne inscrit pour l\'instant.';
+    return '$n personne${n > 1 ? 's' : ''} inscrite${n > 1 ? 's' : ''} avec votre code.';
   }
 
   Widget _buildMenuSection() {
@@ -335,7 +379,11 @@ class ProfileView extends GetView<ProfileController> {
           title,
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
         ),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+        trailing: const Icon(
+          Icons.arrow_forward_ios,
+          size: 14,
+          color: Colors.grey,
+        ),
         onTap: onTap,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),

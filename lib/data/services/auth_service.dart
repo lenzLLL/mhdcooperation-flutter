@@ -52,6 +52,7 @@ class AuthService extends GetxService {
     required String name,
     String? phoneNumber,
     String? city,
+    String? referralCode,
   }) async {
     try {
       final credentials = await _auth.createUserWithEmailAndPassword(
@@ -116,10 +117,26 @@ class AuthService extends GetxService {
       _savePushTokenAfterLogin(newUser.city);
       // Code promo personnel, créé par le serveur. Sans attente : un échec ne
       // doit pas bloquer l'inscription, il sera recréé à l'ouverture du profil.
-      unawaited(ApiClient().get('/api/users/me/promo').catchError((Object e) {
-        debugPrint('Code promo personnel non créé à l\'inscription : $e');
-        return <String, dynamic>{};
-      }));
+      // Code de parrainage saisi à l'inscription : le serveur rattache le compte
+      // à ce code (une fois, les premières heures du compte). Le code a déjà été
+      // vérifié avant la création du compte ; un échec réseau ici ne doit pas
+      // bloquer l'inscription.
+      final referral = referralCode?.trim() ?? '';
+      if (referral.isNotEmpty) {
+        try {
+          await ApiClient().post('/api/users/me/parrainage', {
+            'code': referral,
+          });
+        } catch (e) {
+          debugPrint('Code de parrainage non rattaché : $e');
+        }
+      }
+      unawaited(
+        ApiClient().get('/api/users/me/promo').catchError((Object e) {
+          debugPrint('Code promo personnel non créé à l\'inscription : $e');
+          return <String, dynamic>{};
+        }),
+      );
     } catch (e, stackTrace) {
       debugPrint('signUp failed for email $email: $e');
       debugPrint(stackTrace.toString());
