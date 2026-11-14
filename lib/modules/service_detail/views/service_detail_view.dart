@@ -79,9 +79,7 @@ class ServiceDetailView extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).primaryColor.withAlpha(25),
+                        color: Theme.of(context).primaryColor.withAlpha(25),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Icon(
@@ -117,8 +115,11 @@ class ServiceDetailView extends StatelessWidget {
                   ),
                   const SizedBox(height: 32),
 
-                  // Sources officielles : MhD n'est pas une administration.
-                  if ((sourcesByService[service.id] ?? const []).isNotEmpty) ...[
+                  // Sources officielles quand il y en a une joignable ; l'encadré
+                  // « MhD n'est pas une administration » est toujours affiché
+                  // (CNI, passeport et police n'ont pas de source joignable).
+                  if ((sourcesByService[service.id] ?? const [])
+                      .isNotEmpty) ...[
                     SizedBox(
                       width: double.infinity,
                       child: OfficialSourcesCard(
@@ -126,8 +127,8 @@ class ServiceDetailView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const NotGovernmentNotice(),
                   ],
+                  const NotGovernmentNotice(),
                   const SizedBox(height: 32),
 
                   // Main Action Button

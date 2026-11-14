@@ -5,8 +5,11 @@
 /// ajouter ici sans l'avoir ouvert : Google Play exige des liens clairs,
 /// officiels et fonctionnels.
 ///
-/// Volontairement absents : le MINREX (légalisation) et le ministère de la
-/// Justice (casier judiciaire), injoignables au moment de la vérification.
+/// Volontairement absents : le MINREX (légalisation), le ministère de la Justice
+/// (casier judiciaire) et la DGSN (CNI, passeport, police), injoignables lors des
+/// vérifications. Le site de la DGSN (https://www.dgsn.cm) refusait toute
+/// connexion le 2026-11-14 : à remettre dans `sourcesByService` (services 3 et 4)
+/// et `allOfficialSources` dès qu'il répond de nouveau.
 class OfficialSource {
   final String label;
   final String url;
@@ -19,11 +22,6 @@ class OfficialSource {
   });
 }
 
-const _dgsn = OfficialSource(
-  label: 'DGSN — Police camerounaise',
-  url: 'https://www.dgsn.cm',
-  covers: 'CNI, passeports, concours de la police',
-);
 const _dgi = OfficialSource(
   label: 'DGI — Direction Générale des Impôts',
   url: 'https://www.impots.cm/',
@@ -59,8 +57,6 @@ const _minesupConcours = OfficialSource(
 const Map<String, List<OfficialSource>> sourcesByService = {
   '1': [_minfopra, _minfopraOnline, _minesupConcours],
   '2': [_minesup, _minesupConcours],
-  '3': [_dgsn],
-  '4': [_dgsn],
   '6': [_minesup],
   '8': [_dgi, _dgiNiu],
 };
@@ -69,7 +65,6 @@ const List<OfficialSource> concoursSources = [
   _minfopra,
   _minfopraOnline,
   _minesupConcours,
-  _dgsn,
 ];
 
 const List<OfficialSource> schoolSources = [_minesup, _minesupConcours];
@@ -79,7 +74,6 @@ const List<OfficialSource> allOfficialSources = [
   _minfopraOnline,
   _minesup,
   _minesupConcours,
-  _dgsn,
   _dgi,
   _dgiNiu,
 ];
