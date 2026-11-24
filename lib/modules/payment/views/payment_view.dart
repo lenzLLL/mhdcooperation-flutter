@@ -75,13 +75,21 @@ class _PaymentViewState extends State<PaymentView> {
     return value < 100 ? 0 : value;
   }
 
+  /// Présélectionne l'opérateur d'après les trois premiers chiffres du numéro,
+  /// comme K-Pay l'attribue (miroir de `operatorForPhone` côté web, qui prime) :
+  ///   MTN    650-654, 670-679, 680-685
+  ///   Orange 655-659, 686-689, 690-699
+  /// Hors table (66x, 62x…) ou trop court : le choix de l'utilisateur est gardé.
   void _autoDetectOperator(String phone) {
     final digits = phone.replaceAll(RegExp(r'\D'), '');
-    // Cameroon prefixes: MTN = 67x, 68x ; Orange = 65x, 66x, 69x
-    final local = digits.startsWith('237') ? digits.substring(3) : digits;
-    if (local.startsWith('67') || local.startsWith('68')) {
+    var local = digits.startsWith('00') ? digits.substring(2) : digits;
+    if (local.startsWith('237')) local = local.substring(3);
+    if (local.length < 3) return;
+    final prefix = int.tryParse(local.substring(0, 3));
+    if (prefix == null) return;
+    if ((prefix >= 650 && prefix <= 654) || (prefix >= 670 && prefix <= 685)) {
       if (_selectedOperator != 'MTN') setState(() => _selectedOperator = 'MTN');
-    } else if (local.startsWith('65') || local.startsWith('66') || local.startsWith('69')) {
+    } else if ((prefix >= 655 && prefix <= 659) || (prefix >= 686 && prefix <= 699)) {
       if (_selectedOperator != 'Orange') setState(() => _selectedOperator = 'Orange');
     }
   }
