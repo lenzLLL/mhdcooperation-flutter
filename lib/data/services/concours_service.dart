@@ -95,6 +95,7 @@ class ConcoursService {
     File? docFile,
     File? pdfFile,
     String? ville,
+    List<String>? requiredDocuments,
   }) async {
     try {
       String? photoUrl;
@@ -128,6 +129,7 @@ class ConcoursService {
         ageLimit: ageLimit,
         pdfUrl: pdfUrl,
         ville: ville,
+        requiredDocuments: requiredDocuments ?? const [],
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       );
@@ -159,6 +161,7 @@ class ConcoursService {
     File? docFile,
     File? pdfFile,
     String? ville,
+    List<String>? requiredDocuments,
   }) async {
     try {
       String? photoUrl;
@@ -199,6 +202,12 @@ class ConcoursService {
       }
       if (pdfUrl != null) {
         updateData['pdf_url'] = pdfUrl;
+      }
+
+      // Pièces à fournir : écrites seulement si l'écran les a fournies, pour ne
+      // jamais effacer celles saisies depuis la console web.
+      if (requiredDocuments != null) {
+        updateData['required_documents'] = requiredDocuments;
       }
 
       await _firestore.collection('concours').doc(id).update(updateData);

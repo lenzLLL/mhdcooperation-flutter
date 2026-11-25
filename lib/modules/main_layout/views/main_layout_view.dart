@@ -26,6 +26,7 @@ import '../controllers/main_layout_controller.dart';
 import 'package:mhdcooperation/modules/admin_promos/bindings/admin_promos_binding.dart';
 import 'package:mhdcooperation/modules/admin_promos/views/admin_promos_view.dart';
 import 'package:mhdcooperation/modules/admin_journal/views/admin_journal_view.dart';
+import 'package:mhdcooperation/modules/admin_deletions/views/admin_deletions_view.dart';
 
 class MainLayoutView extends GetView<MainLayoutController> {
   const MainLayoutView({super.key});
@@ -199,7 +200,8 @@ class MainLayoutView extends GetView<MainLayoutController> {
                               ),
                             ),
                           ),
-                          // Tableau de bord (revenus) : SADMIN uniquement
+                          // Tableau de bord : tous les admins (comme le site) ;
+                          // le retrait d'argent y reste réservé au SADMIN.
                           IconTextRow(
                             title: "Tableau de Bord",
                             icon: Icons.dashboard,
@@ -284,6 +286,16 @@ class MainLayoutView extends GetView<MainLayoutController> {
                                 () => const AdminPromosView(),
                                 binding: AdminPromosBinding(),
                               );
+                              controller.closeDrawer();
+                            },
+                          ),
+                          // Demandes de suppression de compte : comme la page
+                          // web /admin/suppressions, ouverte à tous les admins.
+                          IconTextRow(
+                            title: "Suppressions de compte",
+                            icon: Icons.person_remove_outlined,
+                            onTap: () {
+                              Get.to(() => const AdminDeletionsView());
                               controller.closeDrawer();
                             },
                           ),

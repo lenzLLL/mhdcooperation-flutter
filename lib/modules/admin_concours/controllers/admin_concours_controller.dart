@@ -56,6 +56,7 @@ class AdminConcoursController extends GetxController {
     File? docFile,
     File? pdfFile,
     String? ville,
+    List<String>? requiredDocuments,
   }) async {
     try {
       isLoading.value = true;
@@ -74,6 +75,7 @@ class AdminConcoursController extends GetxController {
         docFile: docFile,
         pdfFile: pdfFile,
         ville: ville,
+        requiredDocuments: requiredDocuments,
       );
       await AuditService.log('concours.create', id, title);
       await loadConcours();
@@ -101,6 +103,7 @@ class AdminConcoursController extends GetxController {
     File? docFile,
     File? pdfFile,
     String? ville,
+    List<String>? requiredDocuments,
   }) async {
     try {
       isLoading.value = true;
@@ -120,6 +123,7 @@ class AdminConcoursController extends GetxController {
         docFile: docFile,
         pdfFile: pdfFile,
         ville: ville,
+        requiredDocuments: requiredDocuments,
       );
       await AuditService.log('concours.update', id, title);
       await loadConcours();

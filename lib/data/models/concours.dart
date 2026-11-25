@@ -19,6 +19,10 @@ class Concours {
   final String? pdfUrl;
   final String? ville;
 
+  /// Pièces à fournir pour postuler (champ `required_documents`, géré aussi par
+  /// la console web) : demandées au candidat une fois son dossier payé.
+  final List<String> requiredDocuments;
+
   Concours({
     required this.id,
     required this.title,
@@ -39,6 +43,7 @@ class Concours {
     this.ageLimit,
     this.pdfUrl,
     this.ville,
+    this.requiredDocuments = const [],
   });
 
   factory Concours.fromJson(Map<String, dynamic> json) {
@@ -76,6 +81,12 @@ class Concours {
           : null,
       pdfUrl: json['pdf_url'],
       ville: json['ville'],
+      requiredDocuments:
+          (json['required_documents'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .where((e) => e.trim().isNotEmpty)
+              .toList() ??
+          const [],
     );
   }
 
@@ -100,6 +111,7 @@ class Concours {
       'age_limit': ageLimit,
       'pdf_url': pdfUrl,
       'ville': ville,
+      'required_documents': requiredDocuments,
     };
   }
 
@@ -119,6 +131,8 @@ class Concours {
     String? docUrl,
     int? ageLimit,
     String? pdfUrl,
+    String? ville,
+    List<String>? requiredDocuments,
   }) {
     return Concours(
       id: id,
@@ -139,6 +153,8 @@ class Concours {
       docUrl: docUrl ?? this.docUrl,
       ageLimit: ageLimit ?? this.ageLimit,
       pdfUrl: pdfUrl ?? this.pdfUrl,
+      ville: ville ?? this.ville,
+      requiredDocuments: requiredDocuments ?? this.requiredDocuments,
     );
   }
 }

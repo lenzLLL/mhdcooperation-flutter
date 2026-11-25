@@ -1,18 +1,30 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:mhdcooperation/data/services/api_client.dart';
 
+/// Tableau de bord admin : les chiffres viennent du serveur (/api/admin/overview),
+/// les MÊMES que la page web /admin. L'application lisait Firestore et refaisait
+/// ses propres totaux, en comptant les paiements échoués comme revenus.
 class AdminMetricsController extends GetxController {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final _api = ApiClient();
 
   // Données observables pour les métriques
   final RxInt totalUsers = 0.obs;
+
+  /// Paiements réussis.
   final RxInt totalTransactions = 0.obs;
+
+  /// Revenu encaissé (paiements réussis, avant commission K-Pay).
   final RxInt totalRevenue = 0.obs;
   final RxInt activeDossiers = 0.obs;
   final RxList<Map<String, dynamic>> revenueByService =
       <Map<String, dynamic>>[].obs;
   final RxList<Map<String, dynamic>> userGrowth = <Map<String, dynamic>>[].obs;
   final RxBool isLoading = true.obs;
+  final RxnString error = RxnString();
+
+  /// Statuts d'un dossier terminé : tous les autres sont « actifs ».
+  static const _closedStatuses = {'valide', 'rejete', 'termine', 'terminé'};
 
   @override
   void onInit() {
@@ -20,132 +32,71 @@ class AdminMetricsController extends GetxController {
     loadMetrics();
   }
 
-  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-  _loadPaymentDocuments() async {
-    final collectionNames = ['transactions', 'paiement', 'paiemant'];
-    final paymentDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-
-    for (final name in collectionNames) {
-      final snapshot = await _firestore.collection(name).get();
-      paymentDocs.addAll(snapshot.docs);
-    }
-
-    return paymentDocs;
-  }
-
   Future<void> loadMetrics() async {
     try {
       isLoading.value = true;
+      error.value = null;
+      final res = await _api.get('/api/admin/overview');
+      final overview = res['overview'] as Map<String, dynamic>? ?? const {};
 
-      final paymentDocs = await _loadPaymentDocuments();
+      totalUsers.value = (overview['totalUsers'] as num?)?.toInt() ?? 0;
+      totalTransactions.value =
+          (overview['transactionCount'] as num?)?.toInt() ?? 0;
+      totalRevenue.value = (overview['totalRevenue'] as num?)?.toInt() ?? 0;
 
-      totalTransactions.value = paymentDocs.length;
+      final byStatus =
+          overview['dossiersByStatus'] as Map<String, dynamic>? ?? const {};
+      activeDossiers.value = byStatus.entries
+          .where((e) => !_closedStatuses.contains(e.key))
+          .fold<int>(0, (sum, e) => sum + ((e.value as num?)?.toInt() ?? 0));
 
-      final paymentAmounts = paymentDocs.map((doc) {
-        final amountRaw = doc.data()['amount'];
-        if (amountRaw is num) {
-          return amountRaw.toInt();
-        }
-        return int.tryParse(amountRaw?.toString() ?? '') ?? 0;
-      }).toList();
-      totalRevenue.value = paymentAmounts.fold(
-        0,
-        (sum, amount) => sum + amount,
-      );
-
-      final userIds = paymentDocs
-          .map(
-            (doc) =>
-                doc.data()['user_id']?.toString() ??
-                doc.data()['id_user']?.toString() ??
-                '',
-          )
-          .where((id) => id.isNotEmpty)
-          .toSet();
-      totalUsers.value = userIds.length;
-
-      final serviceSums = <String, int>{};
-      for (final doc in paymentDocs) {
-        final typeRaw =
-            doc.data()['type']?.toString().toLowerCase() ?? 'service';
-        final serviceKey = typeRaw == 'concour' || typeRaw == 'concours'
-            ? 'Concours'
-            : 'Service';
-        final amountRaw = doc.data()['amount'];
-        final amount = amountRaw is num
-            ? amountRaw.toInt()
-            : int.tryParse(amountRaw?.toString() ?? '') ?? 0;
-        serviceSums[serviceKey] = (serviceSums[serviceKey] ?? 0) + amount;
-      }
-
-      final totalRevenueValue = totalRevenue.value;
-      revenueByService.assignAll(
-        serviceSums.entries.map((entry) {
-          final percentage = totalRevenueValue > 0
-              ? (entry.value / totalRevenueValue) * 100
-              : 0.0;
-          return {
+      final byType =
+          overview['revenueByType'] as Map<String, dynamic>? ?? const {};
+      final concours = (byType['concours'] as num?)?.toInt() ?? 0;
+      final service = (byType['service'] as num?)?.toInt() ?? 0;
+      final total = totalRevenue.value;
+      revenueByService.assignAll([
+        for (final entry in {'Concours': concours, 'Service': service}.entries)
+          {
             'service': entry.key,
             'revenue': entry.value,
-            'percentage': percentage,
-          };
-        }).toList(),
-      );
+            'percentage': total > 0 ? (entry.value / total) * 100 : 0.0,
+          },
+      ]);
 
-      final now = DateTime.now();
-      final lastSixMonths = List.generate(6, (index) {
-        final month = DateTime(now.year, now.month - 5 + index, 1);
-        return month;
-      });
-
-      final monthCounts = <String, int>{};
-      final transactionCounts = <String, int>{};
-      for (final month in lastSixMonths) {
-        final key = _monthLabel(month);
-        monthCounts[key] = 0;
-        transactionCounts[key] = 0;
-      }
-
-      for (final doc in paymentDocs) {
-        final date = _parseTimestamp(
-          doc.data()['created_at'] ?? doc.data()['date'],
-        );
-        final label = _monthLabel(DateTime(date.year, date.month, 1));
-        if (monthCounts.containsKey(label)) {
-          transactionCounts[label] = transactionCounts[label]! + 1;
-        }
-      }
-
-      userGrowth.assignAll(
-        lastSixMonths.map((month) {
-          final label = _monthLabel(month);
-          return {
-            'month': label,
+      final monthly = res['monthly'] as List<dynamic>? ?? const [];
+      userGrowth.assignAll([
+        for (final m in monthly.cast<Map<String, dynamic>>())
+          {
+            'month': _monthLabel(m['month']?.toString() ?? ''),
             'users': totalUsers.value,
-            'transactions': transactionCounts[label] ?? 0,
-          };
-        }).toList(),
-      );
-
-      final dossiersSnapshot = await _firestore.collection('dossiers').get();
-      activeDossiers.value = dossiersSnapshot.docs.where((doc) {
-        final status = doc.data()['status']?.toString().toLowerCase() ?? '';
-        return status != 'termine' && status != 'terminé';
-      }).length;
+            'transactions': (m['count'] as num?)?.toInt() ?? 0,
+            'revenue': (m['revenue'] as num?)?.toInt() ?? 0,
+          },
+      ]);
+    } on ApiException catch (e) {
+      error.value = e.message;
+      _reset();
     } catch (e) {
-      print('Erreur lors du chargement des métriques: $e');
-      totalUsers.value = 0;
-      totalTransactions.value = 0;
-      totalRevenue.value = 0;
-      activeDossiers.value = 0;
-      revenueByService.clear();
-      userGrowth.clear();
+      debugPrint('Erreur lors du chargement des métriques: $e');
+      error.value = 'Impossible de charger les métriques.';
+      _reset();
     } finally {
       isLoading.value = false;
     }
   }
 
-  String _monthLabel(DateTime date) {
+  void _reset() {
+    totalUsers.value = 0;
+    totalTransactions.value = 0;
+    totalRevenue.value = 0;
+    activeDossiers.value = 0;
+    revenueByService.clear();
+    userGrowth.clear();
+  }
+
+  /// « 2026-11 » → « Nov 26 ».
+  String _monthLabel(String isoMonth) {
     const monthNames = [
       'Jan',
       'Fév',
@@ -160,19 +111,10 @@ class AdminMetricsController extends GetxController {
       'Nov',
       'Déc',
     ];
-    return '${monthNames[date.month - 1]} ${date.year.toString().substring(2)}';
-  }
-
-  DateTime _parseTimestamp(dynamic value) {
-    if (value is Timestamp) return value.toDate();
-    if (value is DateTime) return value;
-    if (value is int) {
-      return DateTime.fromMillisecondsSinceEpoch(value);
-    }
-    if (value is String) {
-      return DateTime.tryParse(value) ?? DateTime.now();
-    }
-    return DateTime.now();
+    final parts = isoMonth.split('-');
+    if (parts.length != 2) return isoMonth;
+    final month = int.tryParse(parts[1]) ?? 1;
+    return '${monthNames[(month - 1).clamp(0, 11)]} ${parts[0].substring(2)}';
   }
 
   String formatCurrency(int amount) {
@@ -193,17 +135,16 @@ class AdminMetricsController extends GetxController {
     return number.toString();
   }
 
-  double getGrowthPercentage() {
-    if (userGrowth.length < 2) return 0.0;
-    final current = userGrowth.last['users'];
-    final previous = userGrowth[userGrowth.length - 2]['users'];
-    return ((current - previous) / previous) * 100;
-  }
+  /// Le nombre d'utilisateurs n'est pas historisé : pas d'évolution à afficher.
+  double getGrowthPercentage() => 0.0;
 
+  /// Évolution des paiements réussis entre les deux derniers mois.
   double getTransactionGrowthPercentage() {
     if (userGrowth.length < 2) return 0.0;
-    final current = userGrowth.last['transactions'];
-    final previous = userGrowth[userGrowth.length - 2]['transactions'];
+    final current = (userGrowth.last['transactions'] as int?) ?? 0;
+    final previous =
+        (userGrowth[userGrowth.length - 2]['transactions'] as int?) ?? 0;
+    if (previous == 0) return 0.0;
     return ((current - previous) / previous) * 100;
   }
 }

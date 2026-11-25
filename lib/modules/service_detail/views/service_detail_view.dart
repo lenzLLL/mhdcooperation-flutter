@@ -4,8 +4,15 @@ import 'package:mhdcooperation/data/constants/official_sources.dart';
 import 'package:mhdcooperation/data/models/services.dart';
 import 'package:mhdcooperation/widgets/official_sources_card.dart';
 import 'package:mhdcooperation/data/services/session_service.dart';
-import 'package:mhdcooperation/routes/app_routes.dart';
-import 'school_level_selector.dart';
+import 'service_option_selector.dart';
+
+/// Ce que comprend chaque service : identique à la page web /services/[id].
+const _included = [
+  'Accompagnement personnalisé',
+  'Vérification et validation du dossier',
+  'Suivi en temps réel',
+  "Assistance jusqu'à la finalisation",
+];
 
 class ServiceDetailView extends StatelessWidget {
   final Services service;
@@ -113,7 +120,35 @@ class ServiceDetailView extends StatelessWidget {
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
+
+                  // Délai, garantie et contenu du service : comme la page web.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _infoTile(
+                          context,
+                          icon: Icons.timer_outlined,
+                          label: 'Délai moyen',
+                          value: '3-5 jours',
+                          color: Theme.of(context).colorScheme.secondary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _infoTile(
+                          context,
+                          icon: Icons.verified_outlined,
+                          label: 'Garantie',
+                          value: 'Satisfaction totale',
+                          color: Colors.green.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _includedCard(context),
+                  const SizedBox(height: 24),
 
                   // Sources officielles quand il y en a une joignable ; l'encadré
                   // « MhD n'est pas une administration » est toujours affiché
@@ -185,31 +220,92 @@ class ServiceDetailView extends StatelessWidget {
       return;
     }
 
-    // Service BTS/Licence/Bachelor/Master/HND → sélection école + niveau
-    if (service.id == '2') {
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        builder: (_) => SchoolLevelSelector(
-          serviceId: service.id,
-          serviceName: service.name,
-        ),
-      );
-      return;
-    }
+    // Même parcours que le site pour TOUS les services : ville et quartier, puis
+    // formule (CNI/passeport, police, impôts) ou école et niveau (BTS,
+    // inscription, rapport). Le choix part au serveur, qui fixe le prix : sans
+    // lui, un passeport partait au prix de base de 15 000 FCFA.
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ServiceOptionSelector(service: service),
+    );
+  }
 
-    Get.toNamed(
-      AppRoutes.payment,
-      arguments: {
-        'type': 'service',
-        'itemId': service.id,
-        'itemTitle': service.name,
-        'amount': 15000.0,
-        'serviceId': service.id,
-      },
+  Widget _infoTile(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(10),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(height: 8),
+          Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+          Text(
+            value,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _includedCard(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(10),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Ce service inclut',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: primary),
+          ),
+          const SizedBox(height: 10),
+          for (final item in _included)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle_outline, size: 18, color: primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(item, style: TextStyle(fontSize: 14, color: Colors.grey[700])),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

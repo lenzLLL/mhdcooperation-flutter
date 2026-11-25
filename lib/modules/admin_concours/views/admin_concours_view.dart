@@ -124,6 +124,14 @@ class AdminConcoursView extends GetView<AdminConcoursController> {
     );
   }
 
+  /// Une pièce par ligne (ou séparées par des virgules), comme parseStringList
+  /// côté web.
+  List<String> _docLines(String text) => text
+      .split(RegExp(r'[\n,]'))
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty)
+      .toList();
+
   void _showAddConcoursDialog(BuildContext context) {
     final formKey = GlobalKey<FormState>();
     final titleController = TextEditingController();
@@ -136,6 +144,7 @@ class AdminConcoursView extends GetView<AdminConcoursController> {
     final feesController = TextEditingController();
     final ageLimitController = TextEditingController();
     final sessionCategoryController = TextEditingController();
+    final requiredDocsController = TextEditingController();
     final isLoading = false.obs;
     final schools = <School>[].obs;
     final isLoadingSchools = true.obs;
@@ -320,7 +329,7 @@ class AdminConcoursView extends GetView<AdminConcoursController> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: feesController,
-                    decoration: const InputDecoration(labelText: 'Frais d\'inscription (€)'),
+                    decoration: const InputDecoration(labelText: 'Frais de dossier (FCFA)'),
                     keyboardType: TextInputType.numberWithOptions(decimal: true),
                   ),
                   const SizedBox(height: 16),
@@ -328,6 +337,19 @@ class AdminConcoursView extends GetView<AdminConcoursController> {
                     controller: ageLimitController,
                     decoration: const InputDecoration(labelText: 'Limite d\'âge (ans)'),
                     keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 16),
+                  // Pièces demandées au candidat après paiement : même champ que
+                  // la console web (une pièce par ligne).
+                  TextFormField(
+                    controller: requiredDocsController,
+                    decoration: const InputDecoration(
+                      labelText: 'Pièces à fournir (une par ligne)',
+                      alignLabelWithHint: true,
+                    ),
+                    minLines: 3,
+                    maxLines: 8,
+                    keyboardType: TextInputType.multiline,
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
@@ -582,6 +604,7 @@ class AdminConcoursView extends GetView<AdminConcoursController> {
                             docFile: docFile,
                             pdfFile: pdfFile,
                             ville: selectedVille,
+                            requiredDocuments: _docLines(requiredDocsController.text),
                           );
                           isLoading.value = false;
                           Navigator.pop(context);
@@ -619,6 +642,9 @@ class AdminConcoursView extends GetView<AdminConcoursController> {
     );
     final sessionCategoryController = TextEditingController(
       text: concours.sessionCategory ?? '',
+    );
+    final requiredDocsController = TextEditingController(
+      text: (concours.requiredDocuments as List<String>).join('\n'),
     );
     final isLoading = false.obs;
     final schools = <School>[].obs;
@@ -804,7 +830,7 @@ class AdminConcoursView extends GetView<AdminConcoursController> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: feesController,
-                    decoration: const InputDecoration(labelText: 'Frais d\'inscription (€)'),
+                    decoration: const InputDecoration(labelText: 'Frais de dossier (FCFA)'),
                     keyboardType: TextInputType.numberWithOptions(decimal: true),
                   ),
                   const SizedBox(height: 16),
@@ -812,6 +838,19 @@ class AdminConcoursView extends GetView<AdminConcoursController> {
                     controller: ageLimitController,
                     decoration: const InputDecoration(labelText: 'Limite d\'âge (ans)'),
                     keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 16),
+                  // Pièces demandées au candidat après paiement : même champ que
+                  // la console web (une pièce par ligne).
+                  TextFormField(
+                    controller: requiredDocsController,
+                    decoration: const InputDecoration(
+                      labelText: 'Pièces à fournir (une par ligne)',
+                      alignLabelWithHint: true,
+                    ),
+                    minLines: 3,
+                    maxLines: 8,
+                    keyboardType: TextInputType.multiline,
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
@@ -1082,6 +1121,7 @@ class AdminConcoursView extends GetView<AdminConcoursController> {
                             docFile: docFile,
                             pdfFile: pdfFile,
                             ville: selectedVille,
+                            requiredDocuments: _docLines(requiredDocsController.text),
                           );
                           isLoading.value = false;
                           Navigator.pop(context);

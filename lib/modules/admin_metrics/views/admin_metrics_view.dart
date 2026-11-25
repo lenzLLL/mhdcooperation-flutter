@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:mhdcooperation/data/services/session_service.dart';
 import '../controllers/admin_metrics_controller.dart';
+import 'withdraw_sheet.dart';
 
 class AdminMetricsView extends GetView<AdminMetricsController> {
   const AdminMetricsView({super.key});
@@ -31,6 +32,14 @@ class AdminMetricsView extends GetView<AdminMetricsController> {
         if (controller.isLoading.value) {
           return const Center(child: CircularProgressIndicator());
         }
+        if (controller.error.value != null) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(controller.error.value!, textAlign: TextAlign.center),
+            ),
+          );
+        }
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -51,13 +60,13 @@ class AdminMetricsView extends GetView<AdminMetricsController> {
                       controller.formatNumber(controller.totalUsers.value),
                       Icons.people,
                       Colors.blue,
-                      '+${controller.getGrowthPercentage().toStringAsFixed(1)}%',
+                      'Total',
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildMetricCard(
-                      'Transactions',
+                      'Paiements réussis',
                       controller.formatNumber(
                         controller.totalTransactions.value,
                       ),
@@ -78,7 +87,7 @@ class AdminMetricsView extends GetView<AdminMetricsController> {
                         controller.formatCurrency(controller.totalRevenue.value),
                         Icons.attach_money,
                         Colors.orange,
-                        'Total',
+                        'Encaissé',
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -95,19 +104,23 @@ class AdminMetricsView extends GetView<AdminMetricsController> {
                 ],
               ),
 
-              // Retrait de l'argent : super-admin uniquement. L'opération
-              // Mobile Money elle-même est exécutée depuis la console web
-              // (c'est elle qui détient les clés de la passerelle).
+              // Retrait de l'argent : super-admin uniquement, comme sur le site.
+              // Le retrait passe par le serveur (/api/admin/retraits), qui détient
+              // seul les clés K-Pay et vérifie le rôle et le solde.
               if (_isSadmin) ...[
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () => Get.snackbar(
-                      "Retrait de l'argent",
-                      "Le retrait s'effectue depuis la console web d'administration.",
-                      snackPosition: SnackPosition.BOTTOM,
-                    ),
+                    onPressed: () async {
+                      await showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => const WithdrawSheet(),
+                      );
+                      controller.loadMetrics();
+                    },
                     icon: const Icon(Icons.account_balance_wallet_rounded),
                     label: const Text("Retirer l'argent"),
                     style: ElevatedButton.styleFrom(
