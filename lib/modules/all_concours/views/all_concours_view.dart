@@ -167,7 +167,7 @@ class AllConcoursView extends GetView<AllConcoursController> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          concours.schoolName ?? 'École',
+                          concours.schoolName ?? 'Concours général',
                           style: TextStyle(
                             fontSize: 14,
                             color: Colors.grey[600],

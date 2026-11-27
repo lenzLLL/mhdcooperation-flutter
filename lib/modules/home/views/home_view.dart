@@ -474,7 +474,7 @@ class HomePage extends GetView<HomeController> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                concours.schoolName ?? 'École',
+                                concours.schoolName ?? 'Concours général',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: Colors.grey[600],

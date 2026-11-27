@@ -305,9 +305,17 @@ class ProfileView extends GetView<ProfileController> {
           onTap: controller.navigateToNotifications,
           iconBg: Colors.orange.shade700,
         ),
+        // « Mes documents » : pièces gardées dans le profil (comme le site) ;
+        // les dossiers ont leur propre entrée.
+        _buildMenuItem(
+          icon: Icons.description_outlined,
+          title: 'Mes documents',
+          onTap: controller.navigateToUserDocuments,
+          iconBg: Colors.green.shade600,
+        ),
         _buildMenuItem(
           icon: Icons.folder_open_outlined,
-          title: 'Mes documents',
+          title: 'Mes dossiers',
           onTap: controller.navigateToUserDossiers,
           iconBg: AppColors.primary,
         ),

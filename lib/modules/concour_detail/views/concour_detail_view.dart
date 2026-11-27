@@ -242,7 +242,7 @@ class ConcourDetailView extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              concour.schoolName ?? 'École non spécifiée',
+                              concour.schoolName ?? 'Concours général',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,

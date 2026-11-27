@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mhdcooperation/data/services/api_client.dart';
+import 'package:mhdcooperation/modules/user_documents/views/user_documents_view.dart';
 import 'package:mhdcooperation/data/services/session_service.dart';
 import 'package:mhdcooperation/data/services/auth_service.dart';
 import 'package:mhdcooperation/routes/app_routes.dart';
@@ -67,6 +68,10 @@ class ProfileController extends GetxController {
 
   void navigateToNotifications() {
     Get.toNamed(AppRoutes.notifications);
+  }
+
+  void navigateToUserDocuments() {
+    Get.to(() => const UserDocumentsView());
   }
 
   void navigateToUserDossiers() {

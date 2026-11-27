@@ -27,6 +27,8 @@ import 'package:mhdcooperation/modules/admin_promos/bindings/admin_promos_bindin
 import 'package:mhdcooperation/modules/admin_promos/views/admin_promos_view.dart';
 import 'package:mhdcooperation/modules/admin_journal/views/admin_journal_view.dart';
 import 'package:mhdcooperation/modules/admin_deletions/views/admin_deletions_view.dart';
+import 'package:mhdcooperation/modules/admin_user_documents/views/admin_user_documents_view.dart';
+import 'package:mhdcooperation/modules/user_documents/views/user_documents_view.dart';
 
 class MainLayoutView extends GetView<MainLayoutController> {
   const MainLayoutView({super.key});
@@ -299,16 +301,39 @@ class MainLayoutView extends GetView<MainLayoutController> {
                               controller.closeDrawer();
                             },
                           ),
+                          // Pièces enregistrées par les clients (« Mes documents »),
+                          // comme la page web /admin/documents.
+                          IconTextRow(
+                            title: "Documents des clients",
+                            icon: Icons.folder_shared_outlined,
+                            onTap: () {
+                              Get.to(() => const AdminUserDocumentsView());
+                              controller.closeDrawer();
+                            },
+                          ),
                         ],
                       );
                     } else {
-                      return IconTextRow(
-                        title: "Mes documents",
-                        icon: Icons.folder_open,
-                        onTap: () {
-                          Get.toNamed(AppRoutes.userDossiers);
-                          controller.closeDrawer();
-                        },
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          IconTextRow(
+                            title: "Mes documents",
+                            icon: Icons.description_outlined,
+                            onTap: () {
+                              Get.to(() => const UserDocumentsView());
+                              controller.closeDrawer();
+                            },
+                          ),
+                          IconTextRow(
+                            title: "Mes dossiers",
+                            icon: Icons.folder_open,
+                            onTap: () {
+                              Get.toNamed(AppRoutes.userDossiers);
+                              controller.closeDrawer();
+                            },
+                          ),
+                        ],
                       );
                     }
                   }),
