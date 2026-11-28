@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:mhdcooperation/core/values/app_colors.dart';
+import 'package:mhdcooperation/data/constants/services_catalog.dart';
 import 'package:mhdcooperation/modules/all_services/controllers/all_services_controller.dart';
 import 'package:mhdcooperation/widgets/official_sources_card.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// Message pré-rempli de la carte « Autre demande » : identique au site
+/// (WHATSAPP_AUTRE_URL, src/lib/catalog-constants.ts).
+const _autreMessage = "Bonjour, j'ai besoin d'aide avec un service non listé.";
 
 class AllServicesView extends GetView<AllServicesController> {
   const AllServicesView({super.key});
@@ -49,8 +56,13 @@ class AllServicesView extends GetView<AllServicesController> {
                     childAspectRatio: 0.8,
                   ),
                   delegate: SliverChildBuilderDelegate(
-                    childCount: controller.services.length,
+                    // + la carte « Autre demande » (WhatsApp), en dernier,
+                    // comme sur la page web « Nos services ».
+                    childCount: controller.services.length + 1,
                     (context, index) {
+                      if (index == controller.services.length) {
+                        return _autreCard(context);
+                      }
                       final service = controller.services[index];
                       return GestureDetector(
                         onTap: () => controller.onServiceTap(service),
@@ -135,6 +147,75 @@ class AllServicesView extends GetView<AllServicesController> {
           ),
         );
       }),
+    );
+  }
+
+  /// Carte « Autre demande » : un besoin hors catalogue part sur WhatsApp, avec
+  /// le même numéro et le même message que le site. Pas de prix : rien n'est payé ici.
+  Widget _autreCard(BuildContext context) {
+    return GestureDetector(
+      onTap: () async {
+        final url = Uri.parse(
+          'https://wa.me/$autreWhatsappNumber?text=${Uri.encodeComponent(_autreMessage)}',
+        );
+        final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+        if (!opened && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Impossible d'ouvrir WhatsApp. Écrivez-nous au 681 186 114.")),
+          );
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [AppColors.primary, AppColors.secondary],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withAlpha(50),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 70,
+              height: 70,
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(50),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.chat_rounded, color: Colors.white, size: 30),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Autre demande',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Contactez-nous sur WhatsApp pour toute autre demande.',
+              style: TextStyle(fontSize: 12, color: Colors.white.withAlpha(210)),
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'WhatsApp →',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -93,7 +93,19 @@ class ChristLumenApp extends StatelessWidget {
             data: MediaQuery.of(
               context,
             ).copyWith(textScaler: const TextScaler.linear(1.0)),
-            child: child!,
+            // Android récent affiche l'appli « bord à bord » : sans marge, les
+            // boutons du bas (payer, se déconnecter, valider…) passaient sous les
+            // boutons système. Marge du bas posée une fois pour toute l'appli,
+            // écrans, menu latéral, volets et boîtes de dialogue compris.
+            child: ColoredBox(
+              color: Theme.of(context).colorScheme.surface,
+              child: SafeArea(
+                top: false,
+                left: false,
+                right: false,
+                child: child!,
+              ),
+            ),
           );
         },
       ),
