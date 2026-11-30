@@ -80,17 +80,22 @@ class _PaymentViewState extends State<PaymentView> {
   ///   MTN    650-654, 670-679, 680-685
   ///   Orange 655-659, 686-689, 690-699
   /// Hors table (66x, 62x…) ou trop court : le choix de l'utilisateur est gardé.
-  void _autoDetectOperator(String phone) {
+  String? _operatorFor(String phone) {
     final digits = phone.replaceAll(RegExp(r'\D'), '');
     var local = digits.startsWith('00') ? digits.substring(2) : digits;
     if (local.startsWith('237')) local = local.substring(3);
-    if (local.length < 3) return;
+    if (local.length < 3) return null;
     final prefix = int.tryParse(local.substring(0, 3));
-    if (prefix == null) return;
-    if ((prefix >= 650 && prefix <= 654) || (prefix >= 670 && prefix <= 685)) {
-      if (_selectedOperator != 'MTN') setState(() => _selectedOperator = 'MTN');
-    } else if ((prefix >= 655 && prefix <= 659) || (prefix >= 686 && prefix <= 699)) {
-      if (_selectedOperator != 'Orange') setState(() => _selectedOperator = 'Orange');
+    if (prefix == null) return null;
+    if ((prefix >= 650 && prefix <= 654) || (prefix >= 670 && prefix <= 685)) return 'MTN';
+    if ((prefix >= 655 && prefix <= 659) || (prefix >= 686 && prefix <= 699)) return 'Orange';
+    return null;
+  }
+
+  void _autoDetectOperator(String phone) {
+    final detected = _operatorFor(phone);
+    if (detected != null && detected != _selectedOperator) {
+      setState(() => _selectedOperator = detected);
     }
   }
 
@@ -99,7 +104,12 @@ class _PaymentViewState extends State<PaymentView> {
     super.initState();
     final sessionService = Get.find<SessionService>();
     final phone = sessionService.currentUser.value?.phoneNumber;
-    if (phone != null) _phoneController.text = phone;
+    // Même format que le site (237XXXXXXXXX, sans « + » ni espaces), et
+    // opérateur présélectionné d'après le numéro du profil.
+    if (phone != null && phone.trim().isNotEmpty) {
+      _phoneController.text = phone.replaceAll(RegExp(r'\D'), '');
+      _selectedOperator = _operatorFor(phone);
+    }
     _dossierId = widget.dossierId;
     _promoCode = widget.promoCode;
     _promoPercent = widget.promoPercent;
@@ -437,9 +447,16 @@ class _PaymentViewState extends State<PaymentView> {
                           keyboardType: TextInputType.phone,
                           cursorColor: AppColors.primary,
                           onChanged: _autoDetectOperator,
+                          // Carte et fond toujours clairs : texte foncé imposé, sinon
+                          // le mode sombre l'écrit en blanc, illisible.
+                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w500),
                           decoration: InputDecoration(
-                            hintText: 'Ex: +237 6XX XXX XXX',
+                            hintText: 'Ex. 237670000000',
                             hintStyle: TextStyle(color: Colors.grey[400], fontSize: 13),
+                            // Même indication que le site.
+                            helperText: 'Avec l’indicatif 237, sans le « + ». L’opérateur est détecté d’après le numéro.',
+                            helperMaxLines: 2,
+                            helperStyle: TextStyle(color: Colors.grey[600], fontSize: 12),
                             prefixIcon: const Icon(Icons.phone_outlined, color: AppColors.secondary, size: 20),
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE8EFF8))),
                             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE8EFF8), width: 1.5)),
@@ -568,6 +585,7 @@ class _PaymentViewState extends State<PaymentView> {
                     controller: _promoController,
                     textCapitalization: TextCapitalization.characters,
                     cursorColor: AppColors.primary,
+                    style: const TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w500),
                     decoration: InputDecoration(
                       hintText: 'Ex. RENTREE10',
                       hintStyle: TextStyle(color: Colors.grey[400], fontSize: 13),
