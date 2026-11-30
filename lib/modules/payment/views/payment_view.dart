@@ -265,11 +265,13 @@ class _PaymentViewState extends State<PaymentView> {
           SnackBar(content: Text(e.message), backgroundColor: Colors.red),
         );
       }
-    } catch (_) {
+    } catch (e) {
+      // Erreur imprévue : on affiche sa nature, sinon elle reste introuvable.
+      debugPrint('[Paiement] erreur imprévue : $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Une erreur est survenue. Veuillez réessayer.'),
+          SnackBar(
+            content: Text('Une erreur est survenue (${e.runtimeType}). Veuillez réessayer.'),
             backgroundColor: Colors.red,
           ),
         );
