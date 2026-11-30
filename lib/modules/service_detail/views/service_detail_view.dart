@@ -4,6 +4,7 @@ import 'package:mhdcooperation/data/constants/official_sources.dart';
 import 'package:mhdcooperation/data/models/services.dart';
 import 'package:mhdcooperation/widgets/official_sources_card.dart';
 import 'package:mhdcooperation/data/services/session_service.dart';
+import 'package:mhdcooperation/routes/app_routes.dart';
 import 'service_option_selector.dart';
 
 /// Ce que comprend chaque service : identique à la page web /services/[id].
@@ -174,10 +175,10 @@ class ServiceDetailView extends StatelessWidget {
                       onPressed: () {
                         _navigateToPayment(context);
                       },
-                      icon: const Icon(Icons.call, size: 28),
-                      label: const Text(
-                        'Faire appel au service',
-                        style: TextStyle(
+                      icon: Icon(_isConcours ? Icons.search : Icons.call, size: 28),
+                      label: Text(
+                        _isConcours ? 'Voir les concours ouverts' : 'Faire appel au service',
+                        style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
                         ),
@@ -205,7 +206,15 @@ class ServiceDetailView extends StatelessWidget {
     );
   }
 
+  /// « Dossiers Concours et Recrutements » : pas de prix propre, comme le site.
+  /// Le service ouvre la liste des concours, et l'on paie les frais du concours choisi.
+  bool get _isConcours => service.name.toLowerCase().contains('concours');
+
   void _navigateToPayment(BuildContext context) {
+    if (_isConcours) {
+      Get.toNamed(AppRoutes.allConcours);
+      return;
+    }
     final sessionService = Get.find<SessionService>();
     final currentUser = sessionService.currentUser.value;
 

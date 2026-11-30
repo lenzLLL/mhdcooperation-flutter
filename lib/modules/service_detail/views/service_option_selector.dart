@@ -141,9 +141,19 @@ class _ServiceOptionSelectorState extends State<ServiceOptionSelector> {
   void _goToStep1() {
     if (_selectedVille == null) return;
     if (!_isBts && !_isCniPasseport && !_isPolice && !_isInscription && !_isRapportStage && _subOptions.isEmpty) {
+      // Aucun prix par défaut, comme le site : sans prix défini, le service
+      // n'est pas vendable (l'ancien repli inventait 15 000 FCFA).
+      final price = widget.service.basePrice;
+      if (price == null || price <= 0) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ce service n’a pas de prix défini. Contactez-nous sur WhatsApp.')),
+        );
+        return;
+      }
       _navigateToPayment(
         itemTitle: widget.service.name,
-        amount: widget.service.basePrice ?? 15000.0,
+        amount: price,
         selection: const {'kind': 'base'},
       );
       return;
