@@ -4,6 +4,7 @@ import 'package:mhdcooperation/core/values/app_colors.dart';
 import 'package:mhdcooperation/data/services/api_client.dart';
 import 'package:mhdcooperation/data/services/session_service.dart';
 import 'package:mhdcooperation/routes/app_routes.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class PaymentView extends StatefulWidget {
   final String type;
@@ -23,8 +24,10 @@ class PaymentView extends StatefulWidget {
   /// Dossier déjà créé (reprise d'un paiement depuis le détail du dossier) :
   /// `amount` est alors son prix d'origine, avant tout code promo.
   final String? dossierId;
-  /// Code promo déjà appliqué à ce dossier (par exemple depuis le site).
+  /// Code promo déjà noté sur ce dossier (donné à l'inscription, ou sur le site).
   final String? promoCode;
+  /// Ancienne remise (avant décembre 2026) : un dossier affiché à prix réduit garde
+  /// ce prix. Null ou 0 depuis : un code ne change plus le prix.
   final int? promoPercent;
 
   const PaymentView({
@@ -57,8 +60,8 @@ class _PaymentViewState extends State<PaymentView> {
   // recrée pas un second dossier pour le même achat.
   String? _dossierId;
 
-  // Code promo : vérifié par le serveur pour l'affichage, puis appliqué au
-  // dossier au moment de payer — c'est alors le serveur qui fixe le prix.
+  // Code promo : vérifié par le serveur, puis noté sur le dossier au moment de
+  // payer. Le prix ne change pas : c'est son détenteur qui gagne un pourcentage.
   final TextEditingController _promoController = TextEditingController();
   String? _promoCode;
   int? _promoPercent;
@@ -67,16 +70,18 @@ class _PaymentViewState extends State<PaymentView> {
   String? _promoError;
   bool _checkingPromo = false;
 
-  /// Même règle que discountedAmount côté web : sous 100 FCFA (minimum de
-  /// l'opérateur) le dossier devient gratuit.
+  bool get _hasOldDiscount => (_promoPercent ?? 0) > 0;
+
+  /// Prix à payer : le prix normal, sauf ancienne remise. Sous 100 FCFA (minimum
+  /// de l'opérateur), elle rendait le dossier gratuit.
   double get _payable {
-    if (_promoPercent == null) return widget.amount;
+    if (!_hasOldDiscount) return widget.amount;
     final value = (widget.amount * (100 - _promoPercent!) / 100).roundToDouble();
     return value < 100 ? 0 : value;
   }
 
   /// Présélectionne l'opérateur d'après les trois premiers chiffres du numéro,
-  /// comme K-Pay l'attribue (miroir de `operatorForPhone` côté web, qui prime) :
+  /// (miroir de `operatorForPhone` côté web, qui prime) :
   ///   MTN    650-654, 670-679, 680-685
   ///   Orange 655-659, 686-689, 690-699
   /// Hors table (66x, 62x…) ou trop court : le choix de l'utilisateur est gardé.
@@ -139,11 +144,13 @@ class _PaymentViewState extends State<PaymentView> {
         'code': code,
         'itemType': widget.type,
         if (widget.serviceId != null) 'serviceId': widget.serviceId,
+        // Cette version sait qu'un code n'est plus une remise.
+        'sansRemise': true,
       });
       if (!mounted) return;
       setState(() {
         _promoCode = res['code'] as String;
-        _promoPercent = (res['percent'] as num).toInt();
+        _promoPercent = null;
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _promoError = e.message);
@@ -152,6 +159,32 @@ class _PaymentViewState extends State<PaymentView> {
     } finally {
       if (mounted) setState(() => _checkingPromo = false);
     }
+  }
+
+  /// Lance le paiement. Orange Money se confirme sur une page de l'opérateur, que
+  /// l'on ouvre dans le navigateur ; sinon la demande arrive sur le téléphone.
+  /// Rend ce qu'il faut dire au client.
+  Future<String> _startPayment(ApiClient api, String dossierId, String phone) async {
+    final path = '/api/dossiers/$dossierId/paiement';
+    final request = {
+      'operator': _selectedOperator == 'MTN' ? 'MTN_MOMO_CMR' : 'ORANGE_CMR',
+      'phoneNumber': phone,
+    };
+    final res = await api.post(path, {
+      ...request,
+      'capabilities': ['page'],
+    });
+    final page = Uri.tryParse(res['pageUrl']?.toString() ?? '');
+    if (page == null || page.scheme != 'https') {
+      return 'Validez la demande de paiement sur votre téléphone.';
+    }
+    if (await launchUrl(page, mode: LaunchMode.externalApplication)) {
+      return 'Confirmez le paiement sur la page qui s\'ouvre, puis revenez ici.';
+    }
+    // Aucun navigateur : la même demande, sans l'annoncer, dépose le lien dans les
+    // messages du dossier (c'est toujours le même paiement).
+    await api.post(path, request);
+    return 'Le lien de paiement est dans les messages de votre dossier.';
   }
 
   Future<void> _submitPayment() async {
@@ -240,17 +273,10 @@ class _PaymentViewState extends State<PaymentView> {
         }
 
         if (_payable > 0) {
-          final operator = _selectedOperator == 'MTN' ? 'MTN_MOMO_CMR' : 'ORANGE_CMR';
-          await api.post('/api/dossiers/$dossierId/paiement', {
-            'operator': operator,
-            'phoneNumber': phone,
-          });
+          final message = await _startPayment(api, dossierId, phone);
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Validez la demande de paiement sur votre téléphone.'),
-              backgroundColor: Colors.green,
-            ),
+            SnackBar(content: Text(message), backgroundColor: Colors.green),
           );
         } else {
           if (!mounted) return;
@@ -372,7 +398,7 @@ class _PaymentViewState extends State<PaymentView> {
                                   isFree ? 'Gratuit' : '${payable.toStringAsFixed(0)} FCFA',
                                   style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
                                 ),
-                                if (_promoCode != null)
+                                if (_promoCode != null && _hasOldDiscount)
                                   Text(
                                     '${widget.amount.toStringAsFixed(0)} FCFA · code $_promoCode (-$_promoPercent %)',
                                     style: TextStyle(
@@ -552,7 +578,7 @@ class _PaymentViewState extends State<PaymentView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Code promo', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary)),
+          const Text('Code promo (facultatif)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary)),
           const SizedBox(height: 12),
           if (_promoCode != null)
             Row(
@@ -561,7 +587,7 @@ class _PaymentViewState extends State<PaymentView> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '$_promoCode appliqué : -$_promoPercent %',
+                    _hasOldDiscount ? '$_promoCode appliqué : -$_promoPercent %' : 'Code $_promoCode noté',
                     style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF10B981)),
                   ),
                 ),
@@ -615,9 +641,12 @@ class _PaymentViewState extends State<PaymentView> {
                 ),
               ],
             ),
-          if (_promoError != null) ...[
+          if (!_hasOldDiscount) ...[
             const SizedBox(height: 8),
-            Text(_promoError!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+            Text(
+              _promoError ?? 'Le prix ne change pas : le code récompense la personne qui vous l\'a donné.',
+              style: TextStyle(color: _promoError == null ? Colors.grey[600] : Colors.red, fontSize: 12),
+            ),
           ],
         ],
       ),

@@ -106,7 +106,7 @@ class AdminMetricsView extends GetView<AdminMetricsController> {
 
               // Retrait de l'argent : super-admin uniquement, comme sur le site.
               // Le retrait passe par le serveur (/api/admin/retraits), qui détient
-              // seul les clés K-Pay et vérifie le rôle et le solde.
+              // seul les clés du prestataire et vérifie le rôle et le solde.
               if (_isSadmin) ...[
                 const SizedBox(height: 16),
                 SizedBox(

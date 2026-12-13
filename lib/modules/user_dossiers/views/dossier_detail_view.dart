@@ -186,7 +186,7 @@ class DossierDetailView extends GetView<DossierDetailController> {
                         'serviceId': current.serviceId,
                         'concoursId': current.concoursId,
                         'dossierId': current.id,
-                        'promoCode': current.promoCode,
+                        'promoCode': current.commissionCode ?? current.promoCode,
                         'promoPercent': current.promoPercent,
                       }),
                       icon: const Icon(Icons.payments_rounded, size: 18),

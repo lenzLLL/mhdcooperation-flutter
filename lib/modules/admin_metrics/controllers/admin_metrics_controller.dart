@@ -14,7 +14,7 @@ class AdminMetricsController extends GetxController {
   /// Paiements réussis.
   final RxInt totalTransactions = 0.obs;
 
-  /// Revenu encaissé (paiements réussis, avant commission K-Pay).
+  /// Revenu encaissé (paiements réussis, avant commission du prestataire).
   final RxInt totalRevenue = 0.obs;
   final RxInt activeDossiers = 0.obs;
   final RxList<Map<String, dynamic>> revenueByService =

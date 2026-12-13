@@ -106,8 +106,8 @@ class ApiClient {
     }
     if (res.statusCode == 401) throw _expiredSession();
     if (res.statusCode >= 400) {
-      // L'API relaie notamment le message de K-Pay : le remonter tel quel,
-      // sinon l'utilisateur ne sait pas quoi corriger.
+      // L'API explique ses refus (paiement, code, dossier…) : les remonter tels
+      // quels, sinon l'utilisateur ne sait pas quoi corriger.
       throw ApiException(
         decoded?['error']?.toString() ?? 'Le serveur a refusé la demande (code ${res.statusCode}).',
       );

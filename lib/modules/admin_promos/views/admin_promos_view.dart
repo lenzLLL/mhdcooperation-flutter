@@ -75,7 +75,7 @@ class AdminPromosView extends GetView<AdminPromosController> {
                     ? const Padding(
                         padding: EdgeInsets.all(16),
                         child: Text(
-                          'Aucun code de campagne.\nCréez-en un pour offrir une remise au moment du paiement.',
+                          'Aucun code créé.\nCréez-en un pour une personne qui vous amène des clients : elle gagnera son pourcentage.',
                           textAlign: TextAlign.center,
                         ),
                       )
@@ -89,7 +89,7 @@ class AdminPromosView extends GetView<AdminPromosController> {
     );
   }
 
-  /// Code offert à chaque compte : réglage et bilan des codes personnels.
+  /// Code donné à chaque compte : réglage et bilan des codes personnels.
   Widget _welcomeCard(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -111,7 +111,7 @@ class AdminPromosView extends GetView<AdminPromosController> {
             children: [
               const Expanded(
                 child: Text(
-                  'Code de bienvenue',
+                  'Code personnel de chaque compte',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -123,7 +123,7 @@ class AdminPromosView extends GetView<AdminPromosController> {
           ),
           Text(
             controller.welcomeEnabled.value
-                ? 'Chaque nouveau compte reçoit -${controller.welcomePercent.value} %, utilisable une fois.'
+                ? 'Chaque compte reçoit un code à donner. Il gagne ${controller.welcomePercent.value} % de chaque dossier payé avec.'
                 : 'Désactivé : les nouveaux comptes ne reçoivent pas de code.',
             style: TextStyle(color: Colors.grey[700]),
           ),
@@ -148,18 +148,18 @@ class AdminPromosView extends GetView<AdminPromosController> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Code de bienvenue'),
+          title: const Text('Code personnel'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: percent,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Remise (%)'),
+                decoration: const InputDecoration(labelText: 'Part du détenteur (%)'),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Offrir un code aux nouveaux comptes'),
+                title: const Text('Donner un code aux nouveaux comptes'),
                 value: enabled,
                 onChanged: (v) => setLocal(() => enabled = v),
               ),
@@ -248,16 +248,16 @@ class AdminPromosView extends GetView<AdminPromosController> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${rows[i].code}  -${rows[i].percent} %',
+                            '${rows[i].code}  ${rows[i].percent} %',
                             style: const TextStyle(
                               fontFamily: 'monospace',
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
-                            rows[i].isPersonal
+                            rows[i].hasHolder
                                 ? (rows[i].ownerName ?? 'Compte supprimé')
-                                : 'Code de campagne',
+                                : 'Sans détenteur',
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey[600],
@@ -293,18 +293,18 @@ class AdminPromosView extends GetView<AdminPromosController> {
     );
   }
 
-  /// Totaux de tous les codes : encaissé (brut, avant commission K-Pay), remises, dossiers.
+  /// Totaux de tous les codes : encaissé (brut), gagné par les détenteurs, dossiers.
   Widget _totals(List<PromoCode> promos) {
     final revenue = promos.fold<double>(
       controller.personalRevenue.value,
       (sum, p) => sum + p.revenue,
     );
-    final discounts = promos.fold<double>(
-      controller.personalDiscounts.value,
-      (sum, p) => sum + p.discountTotal,
+    final commissions = promos.fold<double>(
+      controller.personalCommissions.value,
+      (sum, p) => sum + p.commissionTotal,
     );
     final uses = promos.fold<int>(
-      controller.personalUsed.value,
+      controller.personalUses.value,
       (sum, p) => sum + p.uses,
     );
     Widget tile(String label, String value) => Expanded(
@@ -334,7 +334,7 @@ class AdminPromosView extends GetView<AdminPromosController> {
       children: [
         tile('Encaissé', _fcfa(revenue)),
         const SizedBox(width: 8),
-        tile('Remises', _fcfa(discounts)),
+        tile('Pour les détenteurs', _fcfa(commissions)),
         const SizedBox(width: 8),
         tile('Dossiers', '$uses'),
       ],
@@ -386,7 +386,7 @@ class AdminPromosView extends GetView<AdminPromosController> {
               ),
               const SizedBox(width: 8),
               Text(
-                '-${promo.percent} %',
+                '${promo.percent} %',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   color: AppColors.secondary,
@@ -410,6 +410,15 @@ class AdminPromosView extends GetView<AdminPromosController> {
               ),
             ],
           ),
+          const SizedBox(height: 4),
+          Text(
+            promo.holderUid == null
+                ? 'Sans détenteur : personne ne gagne ces ${promo.percent} %. Choisissez-le avec « Modifier ».'
+                : 'Pour ${promo.holderName ?? promo.holderEmail ?? 'un compte supprimé'}',
+            style: promo.holderUid == null
+                ? const TextStyle(color: Colors.red, fontWeight: FontWeight.w600)
+                : null,
+          ),
           if (promo.description != null) ...[
             const SizedBox(height: 4),
             Text(promo.description!, style: TextStyle(color: Colors.grey[700])),
@@ -423,7 +432,7 @@ class AdminPromosView extends GetView<AdminPromosController> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Encaissé : ${_fcfa(promo.revenue)} · remises : ${_fcfa(promo.discountTotal)}',
+            'Encaissé : ${_fcfa(promo.revenue)} · gagné par le détenteur : ${_fcfa(promo.commissionTotal)}',
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
           Row(
@@ -440,7 +449,7 @@ class AdminPromosView extends GetView<AdminPromosController> {
                 ),
                 child: Text(promo.active ? 'Désactiver' : 'Réactiver'),
               ),
-              if (promo.uses == 0)
+              if (promo.uses == 0 && promo.signups == 0)
                 TextButton(
                   onPressed: () async {
                     final ok = await Get.dialog<bool>(
@@ -490,6 +499,9 @@ class _PromoFormState extends State<_PromoForm> {
   late final _percent = TextEditingController(
     text: widget.promo?.percent.toString() ?? '',
   );
+  late final _holderEmail = TextEditingController(
+    text: widget.promo?.holderEmail ?? '',
+  );
   late final _description = TextEditingController(
     text: widget.promo?.description ?? '',
   );
@@ -507,6 +519,7 @@ class _PromoFormState extends State<_PromoForm> {
   void dispose() {
     _code.dispose();
     _percent.dispose();
+    _holderEmail.dispose();
     _description.dispose();
     _maxUses.dispose();
     super.dispose();
@@ -521,6 +534,7 @@ class _PromoFormState extends State<_PromoForm> {
     final error = await widget.controller.save(widget.promo?.code, {
       'code': _code.text.trim().toUpperCase(),
       'percent': int.tryParse(_percent.text.trim()) ?? 0,
+      'holderEmail': _holderEmail.text.trim(),
       'description': _description.text.trim(),
       'expiresAt': d == null
           ? null
@@ -587,7 +601,7 @@ class _PromoFormState extends State<_PromoForm> {
                   child: TextField(
                     controller: _percent,
                     keyboardType: TextInputType.number,
-                    decoration: _decoration('Remise (%)'),
+                    decoration: _decoration('Part du détenteur (%)'),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -602,6 +616,19 @@ class _PromoFormState extends State<_PromoForm> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _holderEmail,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              decoration: _decoration(
+                'Détenteur : e-mail de son compte',
+                hint: 'Ex. nom@exemple.com',
+              ).copyWith(
+                helperText: 'C\'est cette personne qui gagne le pourcentage. Champ vide : personne.',
+                helperMaxLines: 2,
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -637,7 +664,7 @@ class _PromoFormState extends State<_PromoForm> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Une seule utilisation par client'),
+              title: const Text('Un client ne rapporte qu\'une fois'),
               value: _oncePerUser,
               onChanged: (v) => setState(() => _oncePerUser = v),
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:mhdcooperation/data/constants/kpay_fees.dart';
+import 'package:mhdcooperation/core/utils/request_key.dart';
+import 'package:mhdcooperation/data/models/withdrawal_rates.dart';
 import 'package:mhdcooperation/data/services/api_client.dart';
 
 String _fcfa(num v) =>
@@ -7,8 +8,8 @@ String _fcfa(num v) =>
 
 /// Retrait de l'argent vers Mobile Money — super-admin uniquement. Même écran que
 /// le bouton « Retirer l'argent » du site : tout passe par /api/admin/retraits,
-/// qui vérifie le rôle, le solde (y compris le solde réel K-Pay) et le numéro, et
-/// détient seul les clés K-Pay.
+/// qui vérifie le rôle, le solde (y compris chez le prestataire) et le numéro, et
+/// détient seul les clés.
 class WithdrawSheet extends StatefulWidget {
   const WithdrawSheet({super.key});
 
@@ -18,10 +19,12 @@ class WithdrawSheet extends StatefulWidget {
 
 class _WithdrawSheetState extends State<WithdrawSheet> {
   final _api = ApiClient();
+  final _requestKey = RequestKey();
   final _amount = TextEditingController();
   final _phone = TextEditingController();
   String _operator = 'MTN_MOMO_CMR';
-  Map<String, dynamic>? _balance;
+  Map<String, dynamic>? _wallet;
+  WithdrawalRates? _rates;
   String? _error;
   String? _notice;
   bool _busy = false;
@@ -42,7 +45,12 @@ class _WithdrawSheetState extends State<WithdrawSheet> {
   Future<void> _loadBalance() async {
     try {
       final res = await _api.get('/api/admin/retraits');
-      if (mounted) setState(() => _balance = res['balance'] as Map<String, dynamic>?);
+      final wallet = res['balance']?['wallet'] as Map<String, dynamic>?;
+      if (!mounted || wallet == null) return;
+      setState(() {
+        _wallet = wallet;
+        _rates = WithdrawalRates.fromJson(wallet['rates'] as Map<String, dynamic>);
+      });
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -50,7 +58,7 @@ class _WithdrawSheetState extends State<WithdrawSheet> {
     }
   }
 
-  int? get _available => (_balance?['available'] as num?)?.toInt();
+  int? get _available => (_wallet?['available'] as num?)?.toInt();
 
   /// Même règle que validateCameroonMobile côté web : 9 chiffres commençant par 6.
   String? get _normalizedPhone {
@@ -61,7 +69,7 @@ class _WithdrawSheetState extends State<WithdrawSheet> {
     return '237$national';
   }
 
-  /// Même table que operatorForPhone côté web (relevée auprès de K-Pay).
+  /// Même table que operatorForPhone côté web.
   void _detectOperator(String value) {
     var digits = value.replaceAll(RegExp(r'\D'), '');
     if (digits.startsWith('00')) digits = digits.substring(2);
@@ -85,22 +93,23 @@ class _WithdrawSheetState extends State<WithdrawSheet> {
       _notice = null;
     });
     try {
+      final request = {'amount': receive, 'operator': _operator, 'phoneNumber': phone};
       final res = await _api.post('/api/admin/retraits', {
-        'amount': receive,
-        'operator': _operator,
-        'phoneNumber': phone,
+        ...request,
+        'requestKey': _requestKey.keyFor(request),
       });
+      _requestKey.done();
       final net = (res['netAmount'] as num?)?.toInt();
       final fee = (res['feeAmount'] as num?)?.toInt();
       setState(() {
         _notice = net != null
-            ? 'Retrait lancé : ${_fcfa(net)} seront reçus (commission K-Pay ${_fcfa(fee ?? 0)}).'
+            ? 'Retrait lancé : ${_fcfa(net)} seront reçus (commission ${_fcfa(fee ?? 0)}).'
             : 'Retrait lancé. Le bénéficiaire recevra une notification.';
         _amount.clear();
       });
       await _loadBalance();
     } on ApiException catch (e) {
-      // K-Pay et le serveur expliquent leurs refus en clair : on relaie le texte.
+      // Le serveur explique les refus en clair : on relaie le texte.
       setState(() => _error = e.message);
     } catch (_) {
       setState(() => _error = 'Impossible de joindre le service de retrait.');
@@ -112,14 +121,16 @@ class _WithdrawSheetState extends State<WithdrawSheet> {
   @override
   Widget build(BuildContext context) {
     final available = _available;
-    final maxReceivable = available == null ? null : maxNetForBalance(available);
+    final rates = _rates;
+    final maxReceivable = available == null ? null : rates?.maxNetForBalance(available);
     final receive = int.tryParse(_amount.text.trim());
     final validAmount = receive != null && receive > 0;
-    final sent = validAmount ? amountToSendForNet(receive) : 0;
+    final sent = validAmount ? rates?.amountToSendForNet(receive) ?? 0 : 0;
     final overBalance = available != null && validAmount && sent > available;
     final phoneOk = _normalizedPhone != null;
     final canSubmit = validAmount && phoneOk && !overBalance && !_busy;
-    final kpayAvailable = (_balance?['kpayAvailable'] as num?)?.toInt();
+    final wallet = _wallet;
+    num amountOf(String field) => (wallet?[field] as num?) ?? 0;
 
     Widget row(String label, String value, {bool bold = false}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
@@ -160,15 +171,15 @@ class _WithdrawSheetState extends State<WithdrawSheet> {
               'Disponible au retrait : ${available == null ? '…' : _fcfa(available)}',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-            if (_balance != null) ...[
+            if (wallet != null && rates != null) ...[
               const SizedBox(height: 6),
-              row('Payé par les clients', _fcfa((_balance!['collectedGross'] as num?) ?? 0)),
-              row(
-                'Commission K-Pay (${(kpayCollectionFeeRate * 100).round()} %)',
-                '− ${_fcfa((_balance!['kpayFees'] as num?) ?? 0)}',
-              ),
-              row('Déjà retiré ou en cours', '− ${_fcfa((_balance!['withdrawn'] as num?) ?? 0)}'),
-              if (kpayAvailable != null) row('Solde réel chez K-Pay', _fcfa(kpayAvailable)),
+              row('Payé par les clients', _fcfa(amountOf('collectedGross'))),
+              row('Commission ${rates.name} (${rates.collectionLabel})', '− ${_fcfa(amountOf('fees'))}'),
+              row('Déjà retiré ou en cours', '− ${_fcfa(amountOf('withdrawn'))}'),
+              if (amountOf('reserved') > 0)
+                row('Gains des détenteurs de codes', '− ${_fcfa(amountOf('reserved'))}'),
+              if (wallet['walletAvailable'] != null)
+                row('Solde disponible chez ${rates.name}', _fcfa(amountOf('walletAvailable'))),
             ],
             if (maxReceivable != null && maxReceivable > 0)
               TextButton(
@@ -185,10 +196,10 @@ class _WithdrawSheetState extends State<WithdrawSheet> {
                 border: OutlineInputBorder(),
               ),
             ),
-            if (validAmount) ...[
+            if (validAmount && rates != null) ...[
               const SizedBox(height: 8),
               row('Le bénéficiaire reçoit', _fcfa(receive), bold: true),
-              row('Commission K-Pay (${kpayWithdrawalFeeBps / 100} %)', '+ ${_fcfa(sent - receive)}'),
+              row('Commission ${rates.name} (${rates.withdrawalLabel})', '+ ${_fcfa(sent - receive)}'),
               row('Retiré de votre solde', _fcfa(sent)),
             ],
             if (overBalance && maxReceivable != null)

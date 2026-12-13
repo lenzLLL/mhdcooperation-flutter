@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mhdcooperation/core/values/app_colors.dart';
@@ -25,6 +26,8 @@ class _SignupBoardState extends State<SignupBoard>
   final TextEditingController referralController = TextEditingController();
   String? selectedCity;
   bool isPasswordObscured = true;
+  // Compte en cours de création : un second appui en créerait un autre.
+  bool _busy = false;
   late AnimationController _animationController;
 
   @override
@@ -44,6 +47,64 @@ class _SignupBoardState extends State<SignupBoard>
     passwordController.dispose();
     referralController.dispose();
     super.dispose();
+  }
+
+  /// Numéro saisi, ou null quand il ne reste que l'indicatif.
+  String? get _phone {
+    final phone = phoneNumber;
+    return phone == null || phone.nsn.isEmpty ? null : phone.international;
+  }
+
+  String _message(Object error) {
+    if (error is! FirebaseAuthException) return error.toString();
+    return switch (error.code) {
+      'email-already-in-use' => 'Un compte existe déjà avec cet email.',
+      'invalid-email' => 'Cet email n\'est pas valide.',
+      'weak-password' => 'Le mot de passe doit contenir au moins 6 caractères.',
+      'network-request-failed' => 'Pas de connexion Internet. Réessayez.',
+      _ => error.message ?? 'Le compte n\'a pas pu être créé. Réessayez.',
+    };
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final promoCode = referralController.text.trim().toUpperCase();
+    try {
+      // Vérifié AVANT de créer le compte : une faute de frappe se corrige tout
+      // de suite.
+      if (promoCode.isNotEmpty) {
+        await ApiClient().get(
+          '/api/promos/parrainage?code=${Uri.encodeQueryComponent(promoCode)}',
+        );
+      }
+      final attached = await Get.find<AuthService>().signUp(
+        email: emailController.text.trim(),
+        password: passwordController.text.trim(),
+        name: nameController.text.trim(),
+        phoneNumber: _phone,
+        city: selectedCity,
+        referralCode: promoCode,
+      );
+      Get.offAllNamed(AppRoutes.home);
+      if (!attached) {
+        Get.snackbar(
+          'Compte créé',
+          'Le code $promoCode n\'a pas pu être enregistré. Saisissez-le au moment de payer votre dossier.',
+          snackPosition: SnackPosition.BOTTOM,
+          duration: const Duration(seconds: 6),
+        );
+      }
+    } catch (error) {
+      Get.snackbar(
+        'Erreur',
+        _message(error),
+        snackPosition: SnackPosition.BOTTOM,
+        duration: const Duration(seconds: 4),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -490,8 +551,9 @@ class _SignupBoardState extends State<SignupBoard>
                             hint: Text(AppStrings.signupCityHint),
                           ),
                           SizedBox(height: 10),
-                          // Code de parrainage (facultatif) : le code personnel
-                          // d'un proche, visible dans son profil.
+                          // Code promo (facultatif) : celui de la personne qui a
+                          // parlé de MhD. Elle gagne son pourcentage à chaque
+                          // dossier payé ; le prix, lui, ne change pas.
                           TextFormField(
                             controller: referralController,
                             cursorColor: AppColors.primary,
@@ -499,7 +561,7 @@ class _SignupBoardState extends State<SignupBoard>
                             textInputAction: TextInputAction.done,
                             style: TextStyle(fontWeight: FontWeight.normal),
                             decoration: InputDecoration(
-                              hintText: 'Code de parrainage (facultatif)',
+                              hintText: 'Code promo (facultatif)',
                               hintStyle: TextStyle(color: Colors.grey[400]),
                               prefixIcon: Icon(
                                 Icons.card_giftcard,
@@ -547,40 +609,11 @@ class _SignupBoardState extends State<SignupBoard>
                         height: 56,
                         child: ElevatedButton(
                           onPressed:
-                              emailController.text.trim().isNotEmpty &&
+                              !_busy &&
+                                  emailController.text.trim().isNotEmpty &&
                                   passwordController.text.trim().isNotEmpty &&
                                   nameController.text.trim().isNotEmpty
-                              ? () async {
-                                  final authService = Get.find<AuthService>();
-                                  final referralCode = referralController.text
-                                      .trim()
-                                      .toUpperCase();
-                                  try {
-                                    // Vérifié AVANT de créer le compte : une faute
-                                    // de frappe se corrige tout de suite.
-                                    if (referralCode.isNotEmpty) {
-                                      await ApiClient().get(
-                                        '/api/promos/parrainage?code=${Uri.encodeQueryComponent(referralCode)}',
-                                      );
-                                    }
-                                    await authService.signUp(
-                                      email: emailController.text.trim(),
-                                      password: passwordController.text.trim(),
-                                      name: nameController.text.trim(),
-                                      phoneNumber: phoneNumber?.international,
-                                      city: selectedCity,
-                                      referralCode: referralCode,
-                                    );
-                                    Get.offAllNamed(AppRoutes.home);
-                                  } catch (error) {
-                                    Get.snackbar(
-                                      'Erreur',
-                                      error.toString(),
-                                      snackPosition: SnackPosition.BOTTOM,
-                                      duration: const Duration(seconds: 3),
-                                    );
-                                  }
-                                }
+                              ? _submit
                               : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
@@ -590,15 +623,24 @@ class _SignupBoardState extends State<SignupBoard>
                             ),
                             elevation: 4,
                           ),
-                          child: Text(
-                            AppStrings.signupContinue,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
+                          child: _busy
+                              ? const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: AppColors.primary,
+                                  ),
+                                )
+                              : Text(
+                                  AppStrings.signupContinue,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
                         ),
                       ),
                     ),

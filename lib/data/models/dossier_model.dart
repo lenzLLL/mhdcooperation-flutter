@@ -76,7 +76,9 @@ class DossierModel {
   final String itemType;
   final DateTime dateDeDepot;
   final double? amount;
-  /// Prix avant remise : renseigné seulement quand un code promo est appliqué.
+  /// Code promo noté sur le dossier : il rapporte à son détenteur, le prix ne change pas.
+  final String? commissionCode;
+  /// Ancienne remise (avant décembre 2026) : prix avant remise, code et pourcentage.
   final double? originalAmount;
   final String? promoCode;
   final int? promoPercent;
@@ -103,6 +105,7 @@ class DossierModel {
     required this.itemType,
     required this.dateDeDepot,
     this.amount,
+    this.commissionCode,
     this.originalAmount,
     this.promoCode,
     this.promoPercent,
@@ -136,6 +139,7 @@ class DossierModel {
       amount: json['amount'] != null
           ? double.tryParse(json['amount'].toString())
           : null,
+      commissionCode: json['commission_code']?.toString(),
       originalAmount: json['original_amount'] != null
           ? double.tryParse(json['original_amount'].toString())
           : null,

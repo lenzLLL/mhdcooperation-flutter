@@ -46,7 +46,9 @@ class AuthService extends GetxService {
     }
   }
 
-  Future<void> signUp({
+  /// Crée le compte. Rend `false` quand le code promo saisi n'a pas pu être
+  /// rattaché (réseau coupé) : le compte existe, mais il faut le dire.
+  Future<bool> signUp({
     required String email,
     required String password,
     required String name,
@@ -78,7 +80,7 @@ class AuthService extends GetxService {
       final newUser = UserModel(
         id: user.uid,
         name: name,
-        phoneNumber: '',
+        phoneNumber: phoneNumber ?? '',
         pictureUrl: "",
         role: 'USER',
         email: user.email!,
@@ -115,33 +117,43 @@ class AuthService extends GetxService {
 
       await _session.setCurrentUser(newUser);
       _savePushTokenAfterLogin(newUser.city);
-      // Code promo personnel, créé par le serveur. Sans attente : un échec ne
-      // doit pas bloquer l'inscription, il sera recréé à l'ouverture du profil.
-      // Code de parrainage saisi à l'inscription : le serveur rattache le compte
-      // à ce code (une fois, les premières heures du compte). Le code a déjà été
-      // vérifié avant la création du compte ; un échec réseau ici ne doit pas
-      // bloquer l'inscription.
+      // Code promo saisi à l'inscription : le serveur y rattache le compte (une
+      // fois, les premières heures). Il a déjà été vérifié avant la création du
+      // compte ; un échec réseau ici ne doit pas annuler l'inscription.
       final referral = referralCode?.trim() ?? '';
-      if (referral.isNotEmpty) {
-        try {
-          await ApiClient().post('/api/users/me/parrainage', {
-            'code': referral,
-          });
-        } catch (e) {
-          debugPrint('Code de parrainage non rattaché : $e');
-        }
-      }
+      final attached = referral.isEmpty || await _attachPromoCode(referral);
+      // Code promo personnel, créé par le serveur. Sans attente : il sera recréé
+      // à l'ouverture du profil si besoin.
       unawaited(
         ApiClient().get('/api/users/me/promo').catchError((Object e) {
           debugPrint('Code promo personnel non créé à l\'inscription : $e');
           return <String, dynamic>{};
         }),
       );
+      return attached;
     } catch (e, stackTrace) {
       debugPrint('signUp failed for email $email: $e');
       debugPrint(stackTrace.toString());
       rethrow;
     }
+  }
+
+  /// Trois essais : un réseau de téléphone qui hésite ne doit pas faire perdre le
+  /// code, il compte pour chaque dossier que la personne paiera. Renvoyé deux fois,
+  /// le serveur ne le compte qu'une.
+  Future<bool> _attachPromoCode(String code) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (attempt > 0) {
+        await Future<void>.delayed(Duration(seconds: attempt * 2));
+      }
+      try {
+        await ApiClient().post('/api/users/me/parrainage', {'code': code});
+        return true;
+      } catch (e) {
+        debugPrint('Code promo non rattaché (essai ${attempt + 1}) : $e');
+      }
+    }
+    return false;
   }
 
   Future<void> signIn({required String email, required String password}) async {

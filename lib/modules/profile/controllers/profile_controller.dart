@@ -12,8 +12,9 @@ class ProfileController extends GetxController {
   // État de chargement
   final RxBool isLoading = false.obs;
 
-  // Code promo personnel : {code, percent, used}. Null tant qu'il n'est pas
-  // chargé ou si le code de bienvenue est désactivé.
+  // Code promo personnel : {code, commissionPercent, active, signups, uses,
+  // commissionTotal}. Null tant qu'il n'est pas chargé ou si les codes personnels
+  // sont désactivés.
   final Rxn<Map<String, dynamic>> personalPromo = Rxn<Map<String, dynamic>>();
 
   @override

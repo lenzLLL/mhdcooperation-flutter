@@ -27,7 +27,7 @@ const List<_Section> _sections = [
       "Dossiers : ville, quartier et pièces justificatives que vous déposez (photos ou PDF). Elles peuvent comprendre des pièces d'identité, actes de naissance ou diplômes.",
       'Paiements : numéro Mobile Money et opérateur saisis pour payer, montant, date, statut et référence de l\'opération. Nous ne voyons jamais votre code PIN : vous le saisissez sur votre téléphone, auprès de votre opérateur.',
       "Notifications : un identifiant technique de votre appareil, pour vous envoyer les alertes sur vos dossiers.",
-      "Code promo : le code personnel créé pour votre compte et son utilisation.",
+      "Code promo : le code personnel créé pour votre compte, son utilisation, ce qu'il vous rapporte et le numéro Mobile Money où vous recevez vos gains.",
       "Journaux techniques : date, adresse IP et erreurs enregistrées par nos hébergeurs pour faire fonctionner et sécuriser le service.",
     ],
     outro:
@@ -50,7 +50,7 @@ const List<_Section> _sections = [
     items: [
       'Google (Firebase) : authentification, base de données, stockage des fichiers et notifications.',
       "Vercel : hébergement du site et de l'interface qui sert l'application.",
-      'K-Pay (kpay.site) et votre opérateur Mobile Money (MTN, Orange) : exécution des paiements. Ils reçoivent votre numéro, le montant et l\'opérateur.',
+      'SasPay (saspay.me), notre prestataire de paiement, et votre opérateur Mobile Money (MTN, Orange) : exécution des paiements. Ils reçoivent votre numéro, l\'opérateur, le montant et le libellé de ce que vous payez.',
       'Administrations et établissements : uniquement pour traiter la démarche que vous demandez, par exemple le dépôt de votre dossier.',
       "Les autorités, lorsque la loi nous l'impose.",
     ],

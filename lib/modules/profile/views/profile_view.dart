@@ -200,10 +200,12 @@ class ProfileView extends GetView<ProfileController> {
     );
   }
 
-  /// Code promo personnel, à copier pour le saisir au moment de payer.
+  /// Code promo personnel, à donner aux autres : ils paient le prix normal, et son
+  /// détenteur gagne son pourcentage.
   Widget _buildPersonalPromo(BuildContext context, Map<String, dynamic> promo) {
     final code = promo['code']?.toString() ?? '';
-    final used = promo['used'] == true;
+    final active = promo['active'] != false;
+    final uses = (promo['uses'] as num?)?.toInt() ?? 0;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -232,14 +234,14 @@ class ProfileView extends GetView<ProfileController> {
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
                         fontFamily: 'monospace',
-                        decoration: used ? TextDecoration.lineThrough : null,
+                        decoration: active ? null : TextDecoration.lineThrough,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      used
-                          ? 'Code déjà utilisé pour un paiement'
-                          : '-${promo['percent']} % sur un dossier, à saisir au moment de payer',
+                      active
+                          ? 'Vous gagnez ${promo['commissionPercent']} % de chaque dossier payé avec ce code'
+                          : 'Ce code n\'est plus actif',
                       style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                     ),
                   ],
@@ -259,12 +261,12 @@ class ProfileView extends GetView<ProfileController> {
             ],
           ),
           const Divider(height: 20),
-          // Parrainage : le même code, saisi par un proche à l'inscription.
+          // Le même code, saisi par un proche à l'inscription ou au moment de payer.
           Row(
             children: [
               Expanded(
                 child: Text(
-                  'Partagez votre code : vos proches le saisissent à l\'inscription. ${_signupsLabel(promo['signups'])}',
+                  'Donnez-le autour de vous : il se saisit à l\'inscription ou au moment de payer, et le prix ne change pas pour la personne. ${_signupsLabel(promo['signups'])}',
                   style: TextStyle(fontSize: 12, color: Colors.grey[700]),
                 ),
               ),
@@ -285,9 +287,25 @@ class ProfileView extends GetView<ProfileController> {
               ),
             ],
           ),
+          if (uses > 0) ...[
+            const Divider(height: 20),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Déjà gagné : ${_fcfa(promo['commissionTotal'])} sur $uses dossier${uses > 1 ? 's' : ''}. '
+                'Recevez vos gains sur ${LegalIdentity.website.replaceFirst('https://', '')}, dans Mon compte.',
+                style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+              ),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  String _fcfa(dynamic raw) {
+    final amount = ((raw as num?) ?? 0).round().toString();
+    return '${amount.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]} ')} FCFA';
   }
 
   String _signupsLabel(dynamic raw) {
