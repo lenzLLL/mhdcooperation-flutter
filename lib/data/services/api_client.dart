@@ -36,12 +36,21 @@ class ApiClient {
   /// Évite de lancer plusieurs déconnexions quand plusieurs appels échouent ensemble.
   static bool _handlingExpiredSession = false;
 
+  /// Le message hors ligne, suivi de l'adresse visée et de la vraie cause : sans
+  /// elles, une adresse fausse, un certificat refusé et un compte injoignable se
+  /// ressemblent (constaté sur iPhone, 2026-12-17).
+  ApiException _injoignable(String cause) {
+    final hote = Uri.tryParse(_baseUrl)?.host ?? '';
+    final adresse = hote.isEmpty ? 'adresse du serveur absente' : hote;
+    return ApiException('$_offlineMessage\n($adresse · $cause)');
+  }
+
   Future<Map<String, String>> _headers() async {
     String? token;
     try {
       token = await FirebaseAuth.instance.currentUser?.getIdToken();
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'network-request-failed') throw ApiException(_offlineMessage);
+      if (e.code == 'network-request-failed') throw _injoignable('compte : ${e.code}');
       if (_expiredSessionCodes.contains(e.code)) throw _expiredSession();
       throw ApiException('Connexion à votre compte impossible (${e.code}). Réessayez.');
     }
@@ -85,12 +94,12 @@ class ApiClient {
       return await request().timeout(const Duration(seconds: 60));
     } on TimeoutException {
       throw ApiException('Le serveur met trop de temps à répondre. Réessayez dans un instant.');
-    } on SocketException {
-      throw ApiException(_offlineMessage);
-    } on HandshakeException {
-      throw ApiException(_offlineMessage);
-    } on http.ClientException {
-      throw ApiException(_offlineMessage);
+    } on SocketException catch (e) {
+      throw _injoignable('réseau : ${e.osError?.message ?? e.message}');
+    } on HandshakeException catch (e) {
+      throw _injoignable('certificat : ${e.osError?.message ?? e.message}');
+    } on http.ClientException catch (e) {
+      throw _injoignable('envoi : ${e.message}');
     }
   }
 
