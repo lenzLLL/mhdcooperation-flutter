@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:mhdcooperation/core/values/app_colors.dart';
 import 'package:mhdcooperation/data/models/dossier_model.dart';
 import 'package:mhdcooperation/modules/user_dossiers/controllers/dossier_detail_controller.dart';
+import 'package:mhdcooperation/modules/user_dossiers/views/dossier_status_selector.dart';
 import 'package:mhdcooperation/data/services/session_service.dart';
 import 'package:mhdcooperation/routes/app_routes.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -111,55 +112,9 @@ class DossierDetailView extends GetView<DossierDetailController> {
                           border: Border.all(color: Colors.white70),
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: DropdownButtonFormField<String>(
-                          value: current.status,
-                          decoration: const InputDecoration(
-                            labelText: 'Changer le statut',
-                            labelStyle: TextStyle(color: Colors.white70),
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(
-                              vertical: 12,
-                              horizontal: 8,
-                            ),
-                          ),
-                          dropdownColor: const Color(0xFF1F4A78),
-                          style: const TextStyle(color: Colors.white),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'en_cours',
-                              child: Text(
-                                'En cours',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'valide',
-                              child: Text(
-                                'Validé',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'incomplet',
-                              child: Text(
-                                'Incomplet',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'rejete',
-                              child: Text(
-                                'Rejeté',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            ),
-                          ],
-                          onChanged: (value) {
-                            if (value != null && value != current.status) {
-                              ctrl.updateDossierStatus(value);
-                            }
-                          },
+                        child: DossierStatusSelector(
+                          status: current.status,
+                          onChanged: ctrl.updateDossierStatus,
                         ),
                       ),
                     ],
@@ -429,8 +384,8 @@ class DossierDetailView extends GetView<DossierDetailController> {
                                           ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.black.withOpacity(
-                                                0.06,
+                                              color: Colors.black.withValues(
+                                                alpha: 0.06,
                                               ),
                                               blurRadius: 12,
                                               offset: const Offset(0, 4),
@@ -568,8 +523,8 @@ class DossierDetailView extends GetView<DossierDetailController> {
                                                                 BoxShadow(
                                                                   color: Colors
                                                                       .black
-                                                                      .withOpacity(
-                                                                        0.04,
+                                                                      .withValues(
+                                                                        alpha: 0.04,
                                                                       ),
                                                                   blurRadius:
                                                                       10,
@@ -893,7 +848,7 @@ class DossierDetailView extends GetView<DossierDetailController> {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 12,
             offset: const Offset(0, 6),
           ),
@@ -932,6 +887,11 @@ class DossierDetailView extends GetView<DossierDetailController> {
 
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
+      case 'pending':
+        // Foncé : le mot s'écrit en gras sur la carte blanche.
+        return Colors.amber.shade900;
+      case 'paid':
+        return Colors.green.shade700;
       case 'en_cours':
       case 'encours':
         return Colors.orange;
@@ -952,6 +912,10 @@ class DossierDetailView extends GetView<DossierDetailController> {
 
   String _getStatusText(String status) {
     switch (status.toLowerCase()) {
+      case 'pending':
+        return 'En attente';
+      case 'paid':
+        return 'Payé';
       case 'en_cours':
       case 'encours':
         return 'En cours';

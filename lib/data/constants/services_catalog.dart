@@ -69,6 +69,12 @@ final List<Services> servicesCatalog = [
 /// (mhd/src/lib/service-pricing.ts).
 const List<ServiceSubOption> cniPasseportOptions = [
   ServiceSubOption(
+    id: 'cni_economique',
+    label: 'CNI — Économique',
+    price: 20000,
+    description: 'Nous constituons votre dossier de CNI ; vous le déposez vous-même.',
+  ),
+  ServiceSubOption(
     id: 'cni_simple',
     label: 'CNI — simple',
     price: 25000,
